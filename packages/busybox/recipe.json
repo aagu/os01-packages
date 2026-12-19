@@ -1,0 +1,39 @@
+{
+  "name": "busybox",
+  "version": "1.36.1",
+  "revision": 1,
+  "license": "GPL-2.0-only",
+  "sources": [
+    "source.json",
+    "recipe.json",
+    "build.mk",
+    "export.py",
+    "config/"
+  ],
+  "patches": [],
+  "build_requires": [
+    "host:clang",
+    "target:libc-dev"
+  ],
+  "outputs": [
+    {
+      "name": "busybox",
+      "target": "busybox.elf",
+      "requires": [
+        "libc-dev"
+      ],
+      "files": [
+        {
+          "from": "busybox.elf",
+          "path": "/bin/busybox",
+          "mode": "0755"
+        },
+        {
+          "from": "LICENSE",
+          "path": "/usr/share/licenses/busybox/LICENSE",
+          "mode": "0644"
+        }
+      ]
+    }
+  ]
+}
