@@ -96,6 +96,11 @@
           "mode": "0644"
         },
         {
+          "from": "src/doomgeneric/Makefile",
+          "path": "/usr/src/doomgeneric/Makefile",
+          "mode": "0644"
+        },
+        {
           "from": "src/doomgeneric/Makefile.djgpp",
           "path": "/usr/src/doomgeneric/Makefile.djgpp",
           "mode": "0644"
@@ -426,6 +431,11 @@
           "mode": "0644"
         },
         {
+          "from": "src/doomgeneric/hu_stuff.c",
+          "path": "/usr/src/doomgeneric/hu_stuff.c",
+          "mode": "0644"
+        },
+        {
           "from": "src/doomgeneric/hu_stuff.h",
           "path": "/usr/src/doomgeneric/hu_stuff.h",
           "mode": "0644"
@@ -608,6 +618,11 @@
         {
           "from": "src/doomgeneric/m_fixed.c",
           "path": "/usr/src/doomgeneric/m_fixed.c",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/m_fixed.h",
+          "path": "/usr/src/doomgeneric/m_fixed.h",
           "mode": "0644"
         },
         {
