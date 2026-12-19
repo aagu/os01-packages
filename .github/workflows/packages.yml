@@ -1,0 +1,141 @@
+name: packages
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      sdk_url:
+        description: 'URL of the verified OS01 SDK bundle (sdk.json + archive)'
+        required: true
+        type: string
+      sdk_sha256:
+        description: 'Expected sdk.json archive_sha256 (64 lowercase hex)'
+        required: true
+        type: string
+      profile:
+        description: 'Target profile name'
+        required: true
+        type: string
+      target:
+        description: 'Target triple'
+        required: true
+        type: choice
+        options: [x86_64-unknown-none, aarch64-none-elf]
+        default: x86_64-unknown-none
+      platform:
+        description: 'OS01 platform name'
+        required: true
+        type: string
+      abi:
+        description: 'Target ABI'
+        required: true
+        type: string
+      packages:
+        description: 'Space separated recipes to build (empty = all recipes)'
+        required: false
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: recipe checks and isolated builder tests
+    if: github.event_name == 'pull_request' || github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    container:
+      image: ghcr.io/aagu/os01-ci:latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Validate source pins and recipes
+        run: python3 check.py
+      - name: Run tests (includes isolated build smoke, no release credentials)
+        run: python3 -m unittest discover -s tests -v
+
+  trusted-candidates:
+    name: trusted candidate manifest
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    container:
+      image: ghcr.io/aagu/os01-ci:latest
+    environment: package-candidates
+    timeout-minutes: 120
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Fetch SDK bundle
+        env:
+          SDK_URL: ${{ inputs.sdk_url }}
+          SDK_SHA256: ${{ inputs.sdk_sha256 }}
+        run: |
+          set -euo pipefail
+          mkdir -p build/sdk-download
+          python3 - <<'PY'
+          import hashlib, os, urllib.request, zipfile
+          url = os.environ["SDK_URL"]
+          expected = os.environ["SDK_SHA256"]
+          dest = "build/sdk-download/sdk.bundle"
+          urllib.request.urlretrieve(url, dest)
+          h = hashlib.sha256()
+          with open(dest, "rb") as f:
+              for chunk in iter(lambda: f.read(1 << 20), b""):
+                  h.update(chunk)
+          if h.hexdigest() != expected:
+              raise SystemExit(f"sdk bundle digest mismatch: {h.hexdigest()} != {expected}")
+          with zipfile.ZipFile(dest) as zf:
+              zf.extractall("build/sdk-download/extracted")
+          PY
+      - name: Fetch verified upstream sources
+        run: |
+          set -euo pipefail
+          if [ -n "${{ inputs.packages }}" ]; then
+            python3 fetch_sources.py --out build/sources --packages ${{ inputs.packages }}
+          else
+            python3 fetch_sources.py --out build/sources
+          fi
+      - name: Build packages in isolation (no release credentials)
+        env:
+          PROFILE: ${{ inputs.profile }}
+          TARGET: ${{ inputs.target }}
+          ABI: ${{ inputs.abi }}
+          PACKAGES: ${{ inputs.packages }}
+        run: |
+          set -euo pipefail
+          SDK="$(find build/sdk-download/extracted -name sdk.json -print -quit)"
+          test -n "$SDK"
+          if [ -n "$PACKAGES" ]; then
+            names="$PACKAGES"
+          else
+            names="$(python3 - <<'PY'
+          from pathlib import Path
+          print(" ".join(sorted(p.parent.name for p in Path("packages").glob("*/recipe.json"))))
+          PY
+          )"
+          fi
+          for name in $names; do
+            python3 build.py --sdk "$SDK" --package "$name" --sources-dir build/sources               --output-dir "build/candidates/$PROFILE/$name"
+          done
+      - name: Emit candidate manifest bound to SDK digest
+        env:
+          PROFILE: ${{ inputs.profile }}
+          PLATFORM: ${{ inputs.platform }}
+          SDK_SHA256: ${{ inputs.sdk_sha256 }}
+        run: |
+          set -euo pipefail
+          SDK="$(find build/sdk-download/extracted -name sdk.json -print -quit)"
+          mkdir -p build/manifests
+          out="build/manifests/candidate-manifest-$PROFILE-$SDK_SHA256.json"
+          python3 candidate_manifest.py --sdk "$SDK" --platform "$PLATFORM" --out "$out"
+          cat "$out"
+      - name: Upload candidate manifest
+        uses: actions/upload-artifact@v4
+        with:
+          name: candidate-manifest-${{ inputs.profile }}-${{ inputs.sdk_sha256 }}
+          path: build/manifests/candidate-manifest-*.json
+          if-no-files-found: error
+          retention-days: 14
