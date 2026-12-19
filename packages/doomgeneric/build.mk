@@ -7,6 +7,7 @@ PKG_OUTPUTS := doomgeneric-dev
 
 DOOM_PACKAGE_DIR := $(dir $(abspath $(lastword $(MAKEFILE_LIST))))
 DOOM_CFG_DIR := $(DOOM_PACKAGE_DIR)config
+DOOM_WORK := $(abspath $(SRC_DIR)/..)
 include $(DOOM_CFG_DIR)/doomgeneric-sources.mk
 
 ifeq ($(words $(DOOMGENERIC_UNITS)),$(DOOMGENERIC_UNIT_COUNT))
@@ -21,6 +22,7 @@ DOOM_DIAG_DEFS := $(DOOM_COMMON_DEFS) -DOS01_DOOM_DIAG
 
 DOOM_BASE_CFLAGS := \
 	--target=$(TARGET) \
+	-ffile-prefix-map=$(DOOM_WORK)=. -fdebug-prefix-map=$(DOOM_WORK)=. \
 	-ffreestanding -fno-builtin -fstack-protector-strong \
 	-fno-asynchronous-unwind-tables $(ARCH_FLAGS) \
 	--sysroot=$(SDK_ROOT) -isystem $(SDK_ROOT)/usr/include \
