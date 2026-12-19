@@ -139,3 +139,10 @@ jobs:
           path: build/manifests/candidate-manifest-*.json
           if-no-files-found: error
           retention-days: 14
+      - name: Upload candidate package trees
+        uses: actions/upload-artifact@v4
+        with:
+          name: candidate-packages-${{ inputs.profile }}-${{ inputs.sdk_sha256 }}
+          path: build/candidates/${{ inputs.profile }}
+          if-no-files-found: error
+          retention-days: 14
