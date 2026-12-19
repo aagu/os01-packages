@@ -195,6 +195,26 @@ def _collect_files(package_dir: Path, recipe: dict[str, Any]) -> list[str]:
     return sorted(declared)
 
 
+def export_digest(package_dir: Path) -> str:
+    package_dir = package_dir.resolve()
+    recipe = _validate_recipe(package_dir, _read_json(package_dir / "recipe.json"))
+    files = _collect_files(package_dir, recipe)
+    buf = io.BytesIO()
+    with tarfile.open(fileobj=buf, mode="w", format=tarfile.USTAR_FORMAT) as tar:
+        for rel in files:
+            data = (package_dir / rel).read_bytes()
+            info = tarfile.TarInfo(name=rel)
+            info.size = len(data)
+            info.mtime = 0
+            info.mode = 0o644
+            info.uid = 0
+            info.gid = 0
+            info.uname = ""
+            info.gname = ""
+            tar.addfile(info, io.BytesIO(data))
+    return hashlib.sha256(buf.getvalue()).hexdigest()
+
+
 def export_package(package_dir: Path, output_path: Path) -> str:
     package_dir = package_dir.resolve()
     recipe = _validate_recipe(package_dir, _read_json(package_dir / "recipe.json"))

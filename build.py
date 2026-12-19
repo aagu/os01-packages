@@ -1,0 +1,595 @@
+#!/usr/bin/env python3
+"""Build one package recipe against a minimal target SDK.
+
+The builder is intentionally independent of the OS01 checkout: it consumes
+only the recipe tree, a verified upstream source input, and a verified SDK
+archive/manifest.  All compilation happens in a private temporary tree and a
+candidate directory is published atomically only after every output succeeds.
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import io
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tarfile
+import tempfile
+import zipfile
+from pathlib import Path
+from typing import Any
+from urllib.parse import urlparse
+
+ROOT = Path(__file__).resolve().parent
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+import export as export_mod  # noqa: E402
+
+
+class BuildError(RuntimeError):
+    pass
+
+
+ARCHES = {
+    "x86_64-unknown-none": {
+        "arch": "x86_64",
+        "abi": "x86_64-sysv",
+        "elf_machine": 62,
+        "flags": "-fPIE -mcmodel=small -mno-red-zone",
+    },
+    "aarch64-none-elf": {
+        "arch": "aarch64",
+        "abi": "aarch64-aapcs",
+        "elf_machine": 183,
+        "flags": "-fPIE",
+    },
+}
+
+
+def _sha256_bytes(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+def _sha256_file(path: Path) -> str:
+    h = hashlib.sha256()
+    with path.open("rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def _read_json(path: Path, what: str) -> Any:
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise BuildError(f"cannot read {what} {path}: {exc}") from exc
+
+
+def _elf_machine(data: bytes, what: str) -> int:
+    if len(data) < 20 or data[:4] != b"\x7fELF":
+        raise BuildError(f"{what}: not an ELF file")
+    if data[5] == 1:
+        endian = "little"
+    elif data[5] == 2:
+        endian = "big"
+    else:
+        raise BuildError(f"{what}: unsupported ELF byte order")
+    return int.from_bytes(data[18:20], endian)
+
+
+def _run(cmd: list[str], *, cwd: Path | None = None, env: dict[str, str] | None = None, what: str) -> subprocess.CompletedProcess:
+    try:
+        proc = subprocess.run(
+            cmd,
+            cwd=cwd,
+            env=env,
+            capture_output=True,
+            text=True,
+            timeout=900,
+        )
+    except (OSError, subprocess.SubprocessError) as exc:
+        raise BuildError(f"{what} failed to start: {exc}") from exc
+    if proc.returncode != 0:
+        detail = (proc.stdout + "\n" + proc.stderr).strip()
+        if len(detail) > 4000:
+            detail = detail[-4000:]
+        raise BuildError(f"{what} failed (exit {proc.returncode}):\n{detail}")
+    return proc
+
+
+# ── Recipe / SDK / source validation ───────────────────────────────────────
+
+def load_recipe(packages_root: Path, name: str) -> tuple[Path, dict[str, Any], dict[str, Any]]:
+    package_dir = (packages_root / name).resolve()
+    if not package_dir.is_dir():
+        raise BuildError(f"package directory not found: {package_dir}")
+    recipe_raw = _read_json(package_dir / "recipe.json", "recipe.json")
+    try:
+        recipe = export_mod._validate_recipe(package_dir, recipe_raw)
+    except export_mod.ExportError as exc:
+        raise BuildError(f"invalid recipe for {name}: {exc}") from exc
+    source = _read_json(package_dir / "source.json", "source.json")
+    return package_dir, recipe, source
+
+
+def load_sdk(sdk_path: Path) -> dict[str, Any]:
+    sdk_path = sdk_path.resolve()
+    if not sdk_path.is_file():
+        raise BuildError(f"SDK manifest not found: {sdk_path}")
+    manifest = _read_json(sdk_path, "SDK manifest")
+    if not isinstance(manifest, dict):
+        raise BuildError("SDK manifest must be a JSON object")
+    for key in ("profile", "target", "abi", "toolchain", "archive", "archive_sha256", "linker_script", "files"):
+        if key not in manifest:
+            raise BuildError(f"SDK manifest missing {key!r}")
+    target = manifest["target"]
+    if target not in ARCHES:
+        raise BuildError(f"unsupported SDK target/architecture: {target!r}")
+    if manifest["abi"] != ARCHES[target]["abi"]:
+        raise BuildError(
+            f"SDK ABI mismatch for target {target}: expected {ARCHES[target]['abi']}, got {manifest['abi']!r}"
+        )
+    archive_rel = manifest["archive"]
+    if not isinstance(archive_rel, str) or Path(archive_rel).is_absolute() or ".." in Path(archive_rel).parts:
+        raise BuildError("SDK archive path must be relative to sdk.json")
+    archive = (sdk_path.parent / archive_rel).resolve()
+    try:
+        archive.relative_to(sdk_path.parent.resolve())
+    except ValueError as exc:
+        raise BuildError("SDK archive path escapes sdk.json directory") from exc
+    if not archive.is_file():
+        raise BuildError(f"SDK archive not found: {archive}")
+    expected_sha = manifest["archive_sha256"]
+    if not isinstance(expected_sha, str) or len(expected_sha) != 64:
+        raise BuildError("SDK archive_sha256 is invalid")
+    actual_sha = _sha256_file(archive)
+    if actual_sha != expected_sha:
+        raise BuildError(f"SDK archive digest mismatch: expected {expected_sha}, got {actual_sha}")
+    return {**manifest, "_path": sdk_path, "_archive": archive}
+
+
+def extract_sdk(sdk: dict[str, Any], dest: Path) -> Path:
+    dest.mkdir(parents=True, exist_ok=True)
+    try:
+        with tarfile.open(sdk["_archive"], "r:") as tar:
+            members = tar.getmembers()
+            listed = set(sdk["files"]) if isinstance(sdk["files"], list) else set()
+            names = set()
+            for member in members:
+                if not member.isfile():
+                    raise BuildError(f"SDK archive contains non-regular member: {member.name}")
+                if member.name.startswith("/") or ".." in Path(member.name).parts or "\\" in member.name:
+                    raise BuildError(f"SDK archive member escapes root: {member.name}")
+                names.add(member.name)
+            if listed and not listed.issubset(names):
+                missing = sorted(listed - names)
+                raise BuildError(f"SDK archive is missing declared files: {missing[:5]}")
+            for member in members:
+                target = dest / member.name
+                target.parent.mkdir(parents=True, exist_ok=True)
+                source = tar.extractfile(member)
+                if source is None:
+                    raise BuildError(f"cannot read SDK archive member: {member.name}")
+                target.write_bytes(source.read())
+                os.chmod(target, member.mode & 0o777 or 0o644)
+    except tarfile.TarError as exc:
+        raise BuildError(f"invalid SDK archive: {exc}") from exc
+
+    for required in ("usr/lib/crt0.o", "usr/lib/libc.a", "usr/lib/libm.a"):
+        if not (dest / required).is_file():
+            raise BuildError(f"SDK is missing {required}")
+    link_script = sdk["linker_script"]
+    if not isinstance(link_script, str) or not (dest / link_script).is_file():
+        raise BuildError(f"SDK is missing linker script {link_script!r}")
+    expected_machine = ARCHES[sdk["target"]]["elf_machine"]
+    actual_machine = _elf_machine((dest / "usr/lib/crt0.o").read_bytes(), "SDK crt0.o")
+    if actual_machine != expected_machine:
+        raise BuildError(
+            f"wrong architecture SDK: target {sdk['target']} expects ELF machine {expected_machine}, "
+            f"but crt0.o has machine {actual_machine}"
+        )
+    return dest
+
+
+def resolve_toolchain(sdk: dict[str, Any], cc_arg: str | None, ar_arg: str | None) -> tuple[str, str]:
+    cc_raw = cc_arg or os.environ.get("CC") or "clang"
+    ar_raw = ar_arg or os.environ.get("AR") or "llvm-ar"
+    cc = shutil.which(cc_raw)
+    if not cc:
+        raise BuildError(f"toolchain compiler not found: {cc_raw}")
+    ar = shutil.which(ar_raw)
+    if not ar:
+        raise BuildError(f"toolchain archiver not found: {ar_raw}")
+    proc = _run([cc, "--version"], what="toolchain compiler --version")
+    expected = sdk.get("toolchain")
+    if not isinstance(expected, str) or not expected:
+        raise BuildError("SDK manifest does not record a toolchain identity")
+    if expected not in proc.stdout:
+        raise BuildError(
+            f"toolchain mismatch: SDK expects {expected!r}, but {cc} reports {proc.stdout.splitlines()[0]!r}"
+        )
+    return cc, ar
+
+
+def _safe_extract_zip(archive: Path, dest: Path) -> None:
+    try:
+        with zipfile.ZipFile(archive) as zf:
+            for info in zf.infolist():
+                name = info.filename
+                if name.endswith("/"):
+                    continue
+                if name.startswith("/") or "\\" in name or ".." in Path(name).parts:
+                    raise BuildError(f"source archive member escapes root: {name}")
+                target = dest / name
+                target.parent.mkdir(parents=True, exist_ok=True)
+                with zf.open(info) as src, target.open("wb") as out:
+                    shutil.copyfileobj(src, out)
+    except zipfile.BadZipFile as exc:
+        raise BuildError(f"invalid source zip archive: {exc}") from exc
+
+
+def _safe_extract_tar(archive: Path, dest: Path) -> None:
+    try:
+        with tarfile.open(archive, "r:*") as tar:
+            for member in tar.getmembers():
+                if not member.isfile():
+                    raise BuildError(f"source archive contains unsupported member: {member.name}")
+                if member.name.startswith("/") or "\\" in member.name or ".." in Path(member.name).parts:
+                    raise BuildError(f"source archive member escapes root: {member.name}")
+                target = dest / member.name
+                target.parent.mkdir(parents=True, exist_ok=True)
+                source = tar.extractfile(member)
+                if source is None:
+                    raise BuildError(f"cannot read source archive member: {member.name}")
+                target.write_bytes(source.read())
+                os.chmod(target, member.mode & 0o777 or 0o644)
+    except tarfile.TarError as exc:
+        raise BuildError(f"invalid source tar archive: {exc}") from exc
+
+
+def _git_head(path: Path) -> str | None:
+    try:
+        proc = subprocess.run(
+            ["git", "-C", str(path), "rev-parse", "HEAD"],
+            capture_output=True,
+            text=True,
+            timeout=15,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if proc.returncode != 0:
+        return None
+    return proc.stdout.strip()
+
+
+def _git_clean(path: Path) -> bool:
+    try:
+        proc = subprocess.run(
+            ["git", "-C", str(path), "status", "--porcelain"],
+            capture_output=True,
+            text=True,
+            timeout=15,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return proc.returncode == 0 and not proc.stdout.strip()
+
+
+def _find_archive(sources_dir: Path, url: str, expected_sha: str) -> Path:
+    parsed = Path(urlparse(url).path)
+    basename = parsed.name
+    candidates = [
+        sources_dir / basename,
+        sources_dir / expected_sha,
+        sources_dir / (expected_sha + parsed.suffix),
+        sources_dir / "archive" / basename,
+        sources_dir / "archive" / expected_sha,
+    ]
+    for candidate in candidates:
+        if candidate.is_file():
+            return candidate
+    raise BuildError(
+        f"verified upstream archive not found for {url!r}; expected one of "
+        f"{[str(c) for c in candidates[:3]]} with sha256 {expected_sha}"
+    )
+
+
+def prepare_source(
+    *,
+    package_dir: Path,
+    name: str,
+    recipe: dict[str, Any],
+    source_doc: dict[str, Any],
+    work: Path,
+    sources_dir: Path,
+    source_dir: Path | None,
+) -> Path:
+    src = source_doc.get("source")
+    if not isinstance(src, dict):
+        raise BuildError("source.json missing source object")
+    kind = src.get("kind")
+    source_root = work / "source"
+    source_root.mkdir(parents=True, exist_ok=True)
+
+    if kind == "archive":
+        expected_sha = src.get("sha256")
+        if not isinstance(expected_sha, str) or len(expected_sha) != 64:
+            raise BuildError("archive source missing sha256")
+        archive: Path | None = None
+        if source_dir is not None:
+            if source_dir.is_file():
+                archive = source_dir
+            else:
+                raise BuildError("--source-dir for an archive package must point to the archive file")
+        else:
+            archive = _find_archive(sources_dir, str(src.get("url", "")), expected_sha)
+        actual_sha = _sha256_file(archive)
+        if actual_sha != expected_sha:
+            raise BuildError(
+                f"source archive digest mismatch for {name}: expected {expected_sha}, got {actual_sha}"
+            )
+        if zipfile.is_zipfile(archive):
+            _safe_extract_zip(archive, source_root)
+        else:
+            _safe_extract_tar(archive, source_root)
+    elif kind == "git":
+        pinned = src.get("commit")
+        if not isinstance(pinned, str) or len(pinned) != 40:
+            raise BuildError("git source missing commit")
+        candidate: Path | None = source_dir
+        if candidate is None:
+            for path in (sources_dir / "git" / name, sources_dir / name):
+                if path.is_dir():
+                    candidate = path
+                    break
+        if candidate is None or not candidate.is_dir():
+            raise BuildError(
+                f"verified git source tree not found for {name}; expected {sources_dir / 'git' / name} "
+                f"or --source-dir with commit {pinned}"
+            )
+        head = _git_head(candidate)
+        if head is None:
+            raise BuildError(f"git source {candidate} has no git metadata; cannot verify commit {pinned}")
+        if head != pinned:
+            raise BuildError(f"git source commit mismatch for {name}: expected {pinned}, got {head}")
+        if not _git_clean(candidate):
+            raise BuildError(f"git source {candidate} has uncommitted changes; refusing to build")
+        shutil.copytree(candidate, source_root, dirs_exist_ok=True, ignore=shutil.ignore_patterns(".git"))
+    else:
+        raise BuildError(f"unsupported source kind {kind!r}")
+
+    # Apply recipe patches in declared order to the private source copy.
+    for item in recipe.get("patches", []):
+        rel = item["file"]
+        patch_path = package_dir / rel
+        expected = item["sha256"]
+        actual = _sha256_file(patch_path)
+        if actual != expected:
+            raise BuildError(f"patch digest mismatch for {rel}: expected {expected}, got {actual}")
+        _run(
+            ["patch", "--batch", "--forward", "-p1", "-d", str(source_root), "-i", str(patch_path)],
+            what=f"apply patch {rel}",
+        )
+
+    if kind == "git":
+        src_dir = source_root / "src"
+        return src_dir if src_dir.is_dir() else source_root
+    entries = sorted(p for p in source_root.iterdir())
+    if len(entries) == 1 and entries[0].is_dir():
+        return entries[0]
+    return source_root
+
+
+# ── Build / staging / candidate ────────────────────────────────────────────
+
+def _make_env() -> dict[str, str]:
+    allowed = ("PATH", "HOME", "TMPDIR", "LANG", "LC_ALL")
+    env = {key: os.environ[key] for key in allowed if key in os.environ}
+    env.setdefault("PATH", "/usr/bin:/bin")
+    return env
+
+
+def _output_archive_digest(files: list[tuple[str, bytes, int]]) -> str:
+    buf = io.BytesIO()
+    with tarfile.open(fileobj=buf, mode="w", format=tarfile.USTAR_FORMAT) as tar:
+        for name, data, mode in sorted(files, key=lambda item: item[0]):
+            info = tarfile.TarInfo(name=name)
+            info.size = len(data)
+            info.mtime = 0
+            info.mode = mode
+            info.uid = 0
+            info.gid = 0
+            info.uname = ""
+            info.gname = ""
+            tar.addfile(info, io.BytesIO(data))
+    return _sha256_bytes(buf.getvalue())
+
+
+def build_candidate(args: argparse.Namespace) -> dict[str, Any]:
+    package_dir, recipe, source_doc = load_recipe(Path(args.packages_root).resolve(), args.package)
+    sdk = load_sdk(Path(args.sdk))
+    arch = ARCHES[sdk["target"]]
+
+    output_dir = (
+        Path(args.output_dir).resolve()
+        if args.output_dir
+        else (ROOT / "build" / "candidates" / sdk["profile"] / args.package).resolve()
+    )
+    output_dir.parent.mkdir(parents=True, exist_ok=True)
+    temp_work = Path(tempfile.mkdtemp(prefix=f".{args.package}.work.", dir=output_dir.parent))
+    temp_final = Path(tempfile.mkdtemp(prefix=f".{args.package}.candidate.", dir=output_dir.parent))
+    try:
+        sdk_root = extract_sdk(sdk, temp_work / "sdk")
+        cc, ar = resolve_toolchain(sdk, args.cc, args.ar)
+        sources_dir = Path(args.sources_dir).resolve() if args.sources_dir else ROOT / "build" / "sources"
+        source_dir = Path(args.source_dir).resolve() if args.source_dir else None
+        src_dir = prepare_source(
+            package_dir=package_dir,
+            name=args.package,
+            recipe=recipe,
+            source_doc=source_doc,
+            work=temp_work,
+            sources_dir=sources_dir,
+            source_dir=source_dir,
+        )
+        out_dir = temp_work / "out"
+        out_dir.mkdir(parents=True, exist_ok=True)
+
+        env = _make_env()
+        make_cmd = [
+            "make",
+            "--no-print-directory",
+            "-f",
+            str(package_dir / "build.mk"),
+            f"SDK_ROOT={sdk_root}",
+            f"SRC_DIR={src_dir}",
+            f"OUT_DIR={out_dir}",
+            f"CC={cc}",
+            f"AR={ar}",
+            f"TARGET={sdk['target']}",
+            f"ARCH_FLAGS={arch['flags']}",
+            f"PKG_NAME={args.package}",
+        ]
+        # Build outputs in declared order (e.g. sqlite3-dev before sqlite3).
+        for spec in recipe["outputs"]:
+            _run([*make_cmd, spec["name"]], cwd=temp_work, env=env, what=f"make output {spec['name']}")
+            for file_spec in spec["files"]:
+                built = out_dir / file_spec["from"]
+                if not built.is_file():
+                    raise BuildError(
+                        f"output {spec['name']} did not produce declared file {file_spec['from']}"
+                    )
+
+        staging = temp_final / "staging"
+        staging.mkdir(parents=True, exist_ok=True)
+        outputs_manifest: dict[str, Any] = {}
+        for spec in recipe["outputs"]:
+            out_name = spec["name"]
+            staged_files: list[dict[str, Any]] = []
+            tar_inputs: list[tuple[str, bytes, int]] = []
+            for file_spec in spec["files"]:
+                dest = file_spec["path"]
+                if not isinstance(dest, str) or not dest.startswith("/") or ".." in Path(dest).parts:
+                    raise BuildError(f"invalid declared destination path: {dest!r}")
+                mode_str = file_spec.get("mode", "0644")
+                try:
+                    mode = int(mode_str, 8)
+                except (TypeError, ValueError) as exc:
+                    raise BuildError(f"invalid file mode {mode_str!r} for {dest}") from exc
+                built = out_dir / file_spec["from"]
+                data = built.read_bytes()
+                if data[:4] == b"\x7fELF":
+                    machine = _elf_machine(data, f"output {out_name}:{dest}")
+                    if machine != arch["elf_machine"]:
+                        raise BuildError(
+                            f"wrong architecture output for {out_name}:{dest}: expected ELF machine "
+                            f"{arch['elf_machine']}, got {machine}"
+                        )
+                rel_dest = dest.lstrip("/")
+                stage_rel = f"{out_name}/{rel_dest}"
+                target = staging / stage_rel
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_bytes(data)
+                os.chmod(target, mode)
+                tar_inputs.append((rel_dest, data, mode))
+                staged_files.append(
+                    {
+                        "path": dest,
+                        "stage": stage_rel,
+                        "sha256": _sha256_bytes(data),
+                        "size": len(data),
+                        "mode": f"{mode:04o}",
+                    }
+                )
+            digest = _output_archive_digest(tar_inputs)
+            outputs_manifest[out_name] = {
+                "target": spec.get("target"),
+                "requires": list(spec.get("requires", [])),
+                "digest": digest,
+                "files": staged_files,
+            }
+
+        try:
+            recipe_commit = subprocess.run(
+                ["git", "-C", str(ROOT), "rev-parse", "HEAD"],
+                capture_output=True,
+                text=True,
+                timeout=15,
+                check=True,
+            ).stdout.strip()
+        except (OSError, subprocess.SubprocessError) as exc:
+            raise BuildError("cannot determine recipe repository commit (independent build needs git metadata)") from exc
+        try:
+            recipe_digest = export_mod.export_digest(package_dir)
+        except export_mod.ExportError as exc:
+            raise BuildError(f"cannot digest recipe {args.package}: {exc}") from exc
+
+        candidate = {
+            "format": 1,
+            "name": recipe["name"],
+            "version": recipe["version"],
+            "revision": recipe["revision"],
+            "recipe_commit": recipe_commit,
+            "recipe_digest": recipe_digest,
+            "source": source_doc["source"],
+            "patches": recipe.get("patches", []),
+            "build_requires": recipe.get("build_requires", []),
+            "sdk": {
+                "profile": sdk["profile"],
+                "target": sdk["target"],
+                "abi": sdk["abi"],
+                "toolchain": sdk["toolchain"],
+                "archive_sha256": sdk["archive_sha256"],
+            },
+            "target": sdk["target"],
+            "abi": sdk["abi"],
+            "arch": arch["arch"],
+            "toolchain": sdk["toolchain"],
+            "outputs": outputs_manifest,
+        }
+        (temp_final / "candidate.json").write_text(
+            json.dumps(candidate, indent=2, sort_keys=True) + "\n", encoding="utf-8"
+        )
+        if output_dir.exists():
+            shutil.rmtree(output_dir)
+        os.replace(temp_final, output_dir)
+        return {"candidate": candidate, "output_dir": str(output_dir)}
+    finally:
+        shutil.rmtree(temp_work, ignore_errors=True)
+        if temp_final.exists():
+            shutil.rmtree(temp_final, ignore_errors=True)
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--sdk", required=True, type=Path)
+    parser.add_argument("--package", required=True)
+    parser.add_argument("--packages-root", type=Path, default=ROOT / "packages")
+    parser.add_argument("--sources-dir", type=Path, default=None)
+    parser.add_argument("--source-dir", type=Path, default=None)
+    parser.add_argument("--output-dir", type=Path, default=None)
+    parser.add_argument("--cc", default=None)
+    parser.add_argument("--ar", default=None)
+    args = parser.parse_args(argv)
+    try:
+        result = build_candidate(args)
+    except (BuildError, export_mod.ExportError, OSError) as exc:
+        print(f"build: ERROR: {exc}", file=sys.stderr)
+        return 1
+    candidate = result["candidate"]
+    print(
+        f"build: {candidate['name']} {candidate['version']} rev {candidate['revision']} "
+        f"target={candidate['target']} -> {result['output_dir']}"
+    )
+    for name, out in candidate["outputs"].items():
+        print(f"  output {name} digest={out['digest']} files={len(out['files'])}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

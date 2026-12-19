@@ -4,10 +4,13 @@
 PKG_NAME := dte
 PKG_OUTPUTS := dte
 DTE_CONFIG_DIR := $(dir $(abspath $(lastword $(MAKEFILE_LIST))))config
+DTE_WORK := $(abspath $(SRC_DIR)/..)
+DTE_GENERATED_DIR := $(DTE_WORK)/build
 include $(DTE_CONFIG_DIR)/dte-sources.mk
 
 DTE_CFLAGS := \
 	--target=$(TARGET) -std=gnu11 -ffreestanding -fno-builtin \
+	-ffile-prefix-map=$(DTE_WORK)=. -fdebug-prefix-map=$(DTE_WORK)=. \
 	--sysroot=$(SDK_ROOT) -I$(DTE_CONFIG_DIR) -I$(SRC_DIR) \
 	-isystem $(SDK_ROOT)/usr/include -D__OS01__ -D_GNU_SOURCE \
 	-D_FILE_OFFSET_BITS=64 -DDEBUG=0 -DICONV_DISABLE=1 \
@@ -18,6 +21,20 @@ DTE_CFLAGS := \
 
 DTE_OBJS := $(patsubst %.c,$(OUT_DIR)/obj/%.o,$(DTE_SRCS)) \
 	$(OUT_DIR)/obj/os01/dte_regex.o $(OUT_DIR)/obj/os01/dte_os01_compat.o
+
+$(DTE_GENERATED_DIR)/feature.h: $(DTE_CONFIG_DIR)/feature.h
+	mkdir -p $(DTE_GENERATED_DIR)
+	cp $< $@
+
+$(DTE_GENERATED_DIR)/version.h: $(DTE_CONFIG_DIR)/version.h
+	mkdir -p $(DTE_GENERATED_DIR)
+	cp $< $@
+
+$(DTE_GENERATED_DIR)/builtin-config.h: $(DTE_GENERATED_DIR)/feature.h $(DTE_GENERATED_DIR)/version.h
+	mkdir -p $(DTE_GENERATED_DIR)
+	cd $(DTE_WORK) && awk -f mk/config2c.awk $(DTE_BUILTIN_CONFIGS) > $@
+
+$(DTE_OBJS): | $(DTE_GENERATED_DIR)/builtin-config.h $(DTE_GENERATED_DIR)/feature.h $(DTE_GENERATED_DIR)/version.h
 
 dte: $(OUT_DIR)/dte.elf
 
