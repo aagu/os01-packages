@@ -8,9 +8,15 @@
     "recipe.json",
     "build.mk",
     "export.py",
-    "config/"
+    "config/",
+    "patches/"
   ],
-  "patches": [],
+  "patches": [
+    {
+      "file": "patches/0001-os01-hostkey-no-hardlink.patch",
+      "sha256": "d3aa378d679ab0f61486997b81ca0aebd3303b854a62f0ef3366e6d62a69355b"
+    }
+  ],
   "build_requires": [
     "host:clang",
     "target:libc-dev"
