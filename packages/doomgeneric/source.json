@@ -1,0 +1,9 @@
+{
+  "name": "doomgeneric",
+  "os01_path": "thirdpart/doomgeneric",
+  "source": {
+    "kind": "git",
+    "url": "https://github.com/ozkl/doomgeneric",
+    "commit": "e257a09527062bfb986b6e5e0780839b6cbd5b71"
+  }
+}

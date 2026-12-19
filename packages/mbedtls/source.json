@@ -1,0 +1,9 @@
+{
+  "name": "mbedtls",
+  "os01_path": "thirdpart/mbedtls",
+  "source": {
+    "kind": "git",
+    "url": "https://github.com/Mbed-TLS/mbedtls.git",
+    "commit": "107ea89daaefb9867ea9121002fbbdf926780e98"
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "name": "dropbear",
+  "os01_path": "thirdpart/dropbear",
+  "source": {
+    "kind": "git",
+    "url": "https://github.com/mkj/dropbear.git",
+    "commit": "28216cd9af822732a1549b78621c2ea9a76a0fe5"
+  }
+}

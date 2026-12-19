@@ -1,0 +1,9 @@
+{
+  "name": "lz4",
+  "os01_path": "thirdpart/lz4",
+  "source": {
+    "kind": "git",
+    "url": "https://github.com/lz4/lz4.git",
+    "commit": "ebb370ca83af193212df4dcbadcc5d87bc0de2f0"
+  }
+}
