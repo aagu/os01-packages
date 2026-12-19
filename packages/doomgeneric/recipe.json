@@ -1,0 +1,1101 @@
+{
+  "name": "doomgeneric",
+  "version": "0.1.0",
+  "revision": 1,
+  "license": "GPL-2.0-only",
+  "sources": [
+    "source.json",
+    "recipe.json",
+    "build.mk",
+    "export.py",
+    "config/",
+    "patches/"
+  ],
+  "patches": [
+    {
+      "file": "patches/0001-os01-no-zenity.patch",
+      "sha256": "90674b03f84dc3e3542dd29253ccf7902e43054882a7c69e742d54bacef12595"
+    },
+    {
+      "file": "patches/0002-os01-quit.patch",
+      "sha256": "e67d7c5db2f0f3e75bafacd3258f57be07659d2239a9b9fc5313266826666ea3"
+    },
+    {
+      "file": "patches/0003-os01-config.patch",
+      "sha256": "3723a0e87853d10734d49a00afa0cf62a8c28f6900a1a3e67d099f6e6dc43a2c"
+    },
+    {
+      "file": "patches/0004-os01-input-budget.patch",
+      "sha256": "23f3cf4af4928218e28eb0f7e7d218d8f87ad468098098148d1ac5f127440632"
+    },
+    {
+      "file": "patches/0005-os01-test-observe.patch",
+      "sha256": "95a21aa24736b5fa99df5283eb44250c49cfa18bddcab55326ea4b59640c5309"
+    }
+  ],
+  "build_requires": [
+    "host:clang",
+    "target:libc-dev"
+  ],
+  "outputs": [
+    {
+      "name": "doomgeneric-dev",
+      "target": "libdoom-engine.a",
+      "requires": [
+        "libc-dev"
+      ],
+      "files": [
+        {
+          "from": "libdoom-engine.a",
+          "path": "/usr/lib/libdoom-engine.a",
+          "mode": "0644"
+        },
+        {
+          "from": "libdoom-engine-diag.a",
+          "path": "/usr/lib/libdoom-engine-diag.a",
+          "mode": "0644"
+        },
+        {
+          "from": "notice/LICENSE",
+          "path": "/usr/share/licenses/doom/LICENSE",
+          "mode": "0644"
+        },
+        {
+          "from": "notice/SOURCE.txt",
+          "path": "/usr/share/doc/doom/SOURCE.txt",
+          "mode": "0644"
+        },
+        {
+          "from": "notice/PATCHES.txt",
+          "path": "/usr/share/doc/doom/PATCHES.txt",
+          "mode": "0644"
+        },
+        {
+          "from": "notice/patches/0001-os01-no-zenity.patch",
+          "path": "/usr/share/doc/doom/patches/0001-os01-no-zenity.patch",
+          "mode": "0644"
+        },
+        {
+          "from": "notice/patches/0002-os01-quit.patch",
+          "path": "/usr/share/doc/doom/patches/0002-os01-quit.patch",
+          "mode": "0644"
+        },
+        {
+          "from": "notice/patches/0003-os01-config.patch",
+          "path": "/usr/share/doc/doom/patches/0003-os01-config.patch",
+          "mode": "0644"
+        },
+        {
+          "from": "notice/patches/0004-os01-input-budget.patch",
+          "path": "/usr/share/doc/doom/patches/0004-os01-input-budget.patch",
+          "mode": "0644"
+        },
+        {
+          "from": "notice/patches/0005-os01-test-observe.patch",
+          "path": "/usr/share/doc/doom/patches/0005-os01-test-observe.patch",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/Makefile.djgpp",
+          "path": "/usr/src/doomgeneric/Makefile.djgpp",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/Makefile.emscripten",
+          "path": "/usr/src/doomgeneric/Makefile.emscripten",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/Makefile.freebsd",
+          "path": "/usr/src/doomgeneric/Makefile.freebsd",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/Makefile.linuxvt",
+          "path": "/usr/src/doomgeneric/Makefile.linuxvt",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/Makefile.sdl",
+          "path": "/usr/src/doomgeneric/Makefile.sdl",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/Makefile.soso",
+          "path": "/usr/src/doomgeneric/Makefile.soso",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/Makefile.sosox",
+          "path": "/usr/src/doomgeneric/Makefile.sosox",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/Makefile.win",
+          "path": "/usr/src/doomgeneric/Makefile.win",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/am_map.c",
+          "path": "/usr/src/doomgeneric/am_map.c",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/am_map.h",
+          "path": "/usr/src/doomgeneric/am_map.h",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/config.h",
+          "path": "/usr/src/doomgeneric/config.h",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/d_englsh.h",
+          "path": "/usr/src/doomgeneric/d_englsh.h",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/d_event.c",
+          "path": "/usr/src/doomgeneric/d_event.c",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/d_event.h",
+          "path": "/usr/src/doomgeneric/d_event.h",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/d_items.c",
+          "path": "/usr/src/doomgeneric/d_items.c",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/d_items.h",
+          "path": "/usr/src/doomgeneric/d_items.h",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/d_iwad.c",
+          "path": "/usr/src/doomgeneric/d_iwad.c",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/d_iwad.h",
+          "path": "/usr/src/doomgeneric/d_iwad.h",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/d_loop.c",
+          "path": "/usr/src/doomgeneric/d_loop.c",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/d_loop.h",
+          "path": "/usr/src/doomgeneric/d_loop.h",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/d_main.c",
+          "path": "/usr/src/doomgeneric/d_main.c",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/d_main.h",
+          "path": "/usr/src/doomgeneric/d_main.h",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/d_mode.c",
+          "path": "/usr/src/doomgeneric/d_mode.c",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/d_mode.h",
+          "path": "/usr/src/doomgeneric/d_mode.h",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/d_net.c",
+          "path": "/usr/src/doomgeneric/d_net.c",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/d_player.h",
+          "path": "/usr/src/doomgeneric/d_player.h",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/d_textur.h",
+          "path": "/usr/src/doomgeneric/d_textur.h",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/d_think.h",
+          "path": "/usr/src/doomgeneric/d_think.h",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/d_ticcmd.h",
+          "path": "/usr/src/doomgeneric/d_ticcmd.h",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/deh_main.h",
+          "path": "/usr/src/doomgeneric/deh_main.h",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/deh_misc.h",
+          "path": "/usr/src/doomgeneric/deh_misc.h",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/deh_str.h",
+          "path": "/usr/src/doomgeneric/deh_str.h",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/doom.h",
+          "path": "/usr/src/doomgeneric/doom.h",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/doomdata.h",
+          "path": "/usr/src/doomgeneric/doomdata.h",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/doomdef.c",
+          "path": "/usr/src/doomgeneric/doomdef.c",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/doomdef.h",
+          "path": "/usr/src/doomgeneric/doomdef.h",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/doomfeatures.h",
+          "path": "/usr/src/doomgeneric/doomfeatures.h",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/doomgeneric.c",
+          "path": "/usr/src/doomgeneric/doomgeneric.c",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/doomgeneric.h",
+          "path": "/usr/src/doomgeneric/doomgeneric.h",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/doomgeneric.vcxproj",
+          "path": "/usr/src/doomgeneric/doomgeneric.vcxproj",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/doomgeneric.vcxproj.filters",
+          "path": "/usr/src/doomgeneric/doomgeneric.vcxproj.filters",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/doomgeneric_allegro.c",
+          "path": "/usr/src/doomgeneric/doomgeneric_allegro.c",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/doomgeneric_emscripten.c",
+          "path": "/usr/src/doomgeneric/doomgeneric_emscripten.c",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/doomgeneric_linuxvt.c",
+          "path": "/usr/src/doomgeneric/doomgeneric_linuxvt.c",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/doomgeneric_sdl.c",
+          "path": "/usr/src/doomgeneric/doomgeneric_sdl.c",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/doomgeneric_soso.c",
+          "path": "/usr/src/doomgeneric/doomgeneric_soso.c",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/doomgeneric_sosox.c",
+          "path": "/usr/src/doomgeneric/doomgeneric_sosox.c",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/doomgeneric_win.c",
+          "path": "/usr/src/doomgeneric/doomgeneric_win.c",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/doomgeneric_xlib.c",
+          "path": "/usr/src/doomgeneric/doomgeneric_xlib.c",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/doomkeys.h",
+          "path": "/usr/src/doomgeneric/doomkeys.h",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/doomstat.c",
+          "path": "/usr/src/doomgeneric/doomstat.c",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/doomstat.h",
+          "path": "/usr/src/doomgeneric/doomstat.h",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/doomtype.h",
+          "path": "/usr/src/doomgeneric/doomtype.h",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/dstrings.c",
+          "path": "/usr/src/doomgeneric/dstrings.c",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/dstrings.h",
+          "path": "/usr/src/doomgeneric/dstrings.h",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/dummy.c",
+          "path": "/usr/src/doomgeneric/dummy.c",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/f_finale.c",
+          "path": "/usr/src/doomgeneric/f_finale.c",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/f_finale.h",
+          "path": "/usr/src/doomgeneric/f_finale.h",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/f_wipe.c",
+          "path": "/usr/src/doomgeneric/f_wipe.c",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/f_wipe.h",
+          "path": "/usr/src/doomgeneric/f_wipe.h",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/g_game.c",
+          "path": "/usr/src/doomgeneric/g_game.c",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/g_game.h",
+          "path": "/usr/src/doomgeneric/g_game.h",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/gusconf.c",
+          "path": "/usr/src/doomgeneric/gusconf.c",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/gusconf.h",
+          "path": "/usr/src/doomgeneric/gusconf.h",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/hu_lib.c",
+          "path": "/usr/src/doomgeneric/hu_lib.c",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/hu_lib.h",
+          "path": "/usr/src/doomgeneric/hu_lib.h",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/hu_stuff.h",
+          "path": "/usr/src/doomgeneric/hu_stuff.h",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/i_allegromusic.c",
+          "path": "/usr/src/doomgeneric/i_allegromusic.c",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/i_allegrosound.c",
+          "path": "/usr/src/doomgeneric/i_allegrosound.c",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/i_cdmus.c",
+          "path": "/usr/src/doomgeneric/i_cdmus.c",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/i_cdmus.h",
+          "path": "/usr/src/doomgeneric/i_cdmus.h",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/i_endoom.c",
+          "path": "/usr/src/doomgeneric/i_endoom.c",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/i_endoom.h",
+          "path": "/usr/src/doomgeneric/i_endoom.h",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/i_input.c",
+          "path": "/usr/src/doomgeneric/i_input.c",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/i_joystick.c",
+          "path": "/usr/src/doomgeneric/i_joystick.c",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/i_joystick.h",
+          "path": "/usr/src/doomgeneric/i_joystick.h",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/i_scale.c",
+          "path": "/usr/src/doomgeneric/i_scale.c",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/i_scale.h",
+          "path": "/usr/src/doomgeneric/i_scale.h",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/i_sdlmusic.c",
+          "path": "/usr/src/doomgeneric/i_sdlmusic.c",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/i_sdlsound.c",
+          "path": "/usr/src/doomgeneric/i_sdlsound.c",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/i_sound.c",
+          "path": "/usr/src/doomgeneric/i_sound.c",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/i_sound.h",
+          "path": "/usr/src/doomgeneric/i_sound.h",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/i_swap.h",
+          "path": "/usr/src/doomgeneric/i_swap.h",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/i_system.c",
+          "path": "/usr/src/doomgeneric/i_system.c",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/i_system.h",
+          "path": "/usr/src/doomgeneric/i_system.h",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/i_timer.c",
+          "path": "/usr/src/doomgeneric/i_timer.c",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/i_timer.h",
+          "path": "/usr/src/doomgeneric/i_timer.h",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/i_video.c",
+          "path": "/usr/src/doomgeneric/i_video.c",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/i_video.h",
+          "path": "/usr/src/doomgeneric/i_video.h",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/icon.c",
+          "path": "/usr/src/doomgeneric/icon.c",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/info.c",
+          "path": "/usr/src/doomgeneric/info.c",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/info.h",
+          "path": "/usr/src/doomgeneric/info.h",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/m_argv.c",
+          "path": "/usr/src/doomgeneric/m_argv.c",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/m_argv.h",
+          "path": "/usr/src/doomgeneric/m_argv.h",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/m_bbox.c",
+          "path": "/usr/src/doomgeneric/m_bbox.c",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/m_bbox.h",
+          "path": "/usr/src/doomgeneric/m_bbox.h",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/m_cheat.c",
+          "path": "/usr/src/doomgeneric/m_cheat.c",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/m_cheat.h",
+          "path": "/usr/src/doomgeneric/m_cheat.h",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/m_config.c",
+          "path": "/usr/src/doomgeneric/m_config.c",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/m_config.h",
+          "path": "/usr/src/doomgeneric/m_config.h",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/m_controls.c",
+          "path": "/usr/src/doomgeneric/m_controls.c",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/m_controls.h",
+          "path": "/usr/src/doomgeneric/m_controls.h",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/m_fixed.c",
+          "path": "/usr/src/doomgeneric/m_fixed.c",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/m_menu.c",
+          "path": "/usr/src/doomgeneric/m_menu.c",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/m_menu.h",
+          "path": "/usr/src/doomgeneric/m_menu.h",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/m_misc.c",
+          "path": "/usr/src/doomgeneric/m_misc.c",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/m_misc.h",
+          "path": "/usr/src/doomgeneric/m_misc.h",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/m_random.c",
+          "path": "/usr/src/doomgeneric/m_random.c",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/m_random.h",
+          "path": "/usr/src/doomgeneric/m_random.h",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/memio.c",
+          "path": "/usr/src/doomgeneric/memio.c",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/memio.h",
+          "path": "/usr/src/doomgeneric/memio.h",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/mus2mid.c",
+          "path": "/usr/src/doomgeneric/mus2mid.c",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/mus2mid.h",
+          "path": "/usr/src/doomgeneric/mus2mid.h",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/net_client.h",
+          "path": "/usr/src/doomgeneric/net_client.h",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/net_dedicated.h",
+          "path": "/usr/src/doomgeneric/net_dedicated.h",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/net_defs.h",
+          "path": "/usr/src/doomgeneric/net_defs.h",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/net_gui.h",
+          "path": "/usr/src/doomgeneric/net_gui.h",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/net_io.h",
+          "path": "/usr/src/doomgeneric/net_io.h",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/net_loop.h",
+          "path": "/usr/src/doomgeneric/net_loop.h",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/net_packet.h",
+          "path": "/usr/src/doomgeneric/net_packet.h",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/net_query.h",
+          "path": "/usr/src/doomgeneric/net_query.h",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/net_sdl.h",
+          "path": "/usr/src/doomgeneric/net_sdl.h",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/net_server.h",
+          "path": "/usr/src/doomgeneric/net_server.h",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/p_ceilng.c",
+          "path": "/usr/src/doomgeneric/p_ceilng.c",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/p_doors.c",
+          "path": "/usr/src/doomgeneric/p_doors.c",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/p_enemy.c",
+          "path": "/usr/src/doomgeneric/p_enemy.c",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/p_floor.c",
+          "path": "/usr/src/doomgeneric/p_floor.c",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/p_inter.c",
+          "path": "/usr/src/doomgeneric/p_inter.c",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/p_inter.h",
+          "path": "/usr/src/doomgeneric/p_inter.h",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/p_lights.c",
+          "path": "/usr/src/doomgeneric/p_lights.c",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/p_local.h",
+          "path": "/usr/src/doomgeneric/p_local.h",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/p_map.c",
+          "path": "/usr/src/doomgeneric/p_map.c",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/p_maputl.c",
+          "path": "/usr/src/doomgeneric/p_maputl.c",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/p_mobj.c",
+          "path": "/usr/src/doomgeneric/p_mobj.c",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/p_mobj.h",
+          "path": "/usr/src/doomgeneric/p_mobj.h",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/p_plats.c",
+          "path": "/usr/src/doomgeneric/p_plats.c",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/p_pspr.c",
+          "path": "/usr/src/doomgeneric/p_pspr.c",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/p_pspr.h",
+          "path": "/usr/src/doomgeneric/p_pspr.h",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/p_saveg.c",
+          "path": "/usr/src/doomgeneric/p_saveg.c",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/p_saveg.h",
+          "path": "/usr/src/doomgeneric/p_saveg.h",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/p_setup.c",
+          "path": "/usr/src/doomgeneric/p_setup.c",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/p_setup.h",
+          "path": "/usr/src/doomgeneric/p_setup.h",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/p_sight.c",
+          "path": "/usr/src/doomgeneric/p_sight.c",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/p_spec.c",
+          "path": "/usr/src/doomgeneric/p_spec.c",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/p_spec.h",
+          "path": "/usr/src/doomgeneric/p_spec.h",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/p_switch.c",
+          "path": "/usr/src/doomgeneric/p_switch.c",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/p_telept.c",
+          "path": "/usr/src/doomgeneric/p_telept.c",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/p_tick.c",
+          "path": "/usr/src/doomgeneric/p_tick.c",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/p_tick.h",
+          "path": "/usr/src/doomgeneric/p_tick.h",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/p_user.c",
+          "path": "/usr/src/doomgeneric/p_user.c",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/r_bsp.c",
+          "path": "/usr/src/doomgeneric/r_bsp.c",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/r_bsp.h",
+          "path": "/usr/src/doomgeneric/r_bsp.h",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/r_data.c",
+          "path": "/usr/src/doomgeneric/r_data.c",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/r_data.h",
+          "path": "/usr/src/doomgeneric/r_data.h",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/r_defs.h",
+          "path": "/usr/src/doomgeneric/r_defs.h",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/r_draw.c",
+          "path": "/usr/src/doomgeneric/r_draw.c",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/r_draw.h",
+          "path": "/usr/src/doomgeneric/r_draw.h",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/r_local.h",
+          "path": "/usr/src/doomgeneric/r_local.h",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/r_main.c",
+          "path": "/usr/src/doomgeneric/r_main.c",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/r_main.h",
+          "path": "/usr/src/doomgeneric/r_main.h",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/r_plane.c",
+          "path": "/usr/src/doomgeneric/r_plane.c",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/r_plane.h",
+          "path": "/usr/src/doomgeneric/r_plane.h",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/r_segs.c",
+          "path": "/usr/src/doomgeneric/r_segs.c",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/r_segs.h",
+          "path": "/usr/src/doomgeneric/r_segs.h",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/r_sky.c",
+          "path": "/usr/src/doomgeneric/r_sky.c",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/r_sky.h",
+          "path": "/usr/src/doomgeneric/r_sky.h",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/r_state.h",
+          "path": "/usr/src/doomgeneric/r_state.h",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/r_things.c",
+          "path": "/usr/src/doomgeneric/r_things.c",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/r_things.h",
+          "path": "/usr/src/doomgeneric/r_things.h",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/s_sound.c",
+          "path": "/usr/src/doomgeneric/s_sound.c",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/s_sound.h",
+          "path": "/usr/src/doomgeneric/s_sound.h",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/sha1.c",
+          "path": "/usr/src/doomgeneric/sha1.c",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/sha1.h",
+          "path": "/usr/src/doomgeneric/sha1.h",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/sounds.c",
+          "path": "/usr/src/doomgeneric/sounds.c",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/sounds.h",
+          "path": "/usr/src/doomgeneric/sounds.h",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/st_lib.c",
+          "path": "/usr/src/doomgeneric/st_lib.c",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/st_lib.h",
+          "path": "/usr/src/doomgeneric/st_lib.h",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/st_stuff.c",
+          "path": "/usr/src/doomgeneric/st_stuff.c",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/st_stuff.h",
+          "path": "/usr/src/doomgeneric/st_stuff.h",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/statdump.c",
+          "path": "/usr/src/doomgeneric/statdump.c",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/statdump.h",
+          "path": "/usr/src/doomgeneric/statdump.h",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/tables.c",
+          "path": "/usr/src/doomgeneric/tables.c",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/tables.h",
+          "path": "/usr/src/doomgeneric/tables.h",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/v_patch.h",
+          "path": "/usr/src/doomgeneric/v_patch.h",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/v_video.c",
+          "path": "/usr/src/doomgeneric/v_video.c",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/v_video.h",
+          "path": "/usr/src/doomgeneric/v_video.h",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/w_checksum.c",
+          "path": "/usr/src/doomgeneric/w_checksum.c",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/w_checksum.h",
+          "path": "/usr/src/doomgeneric/w_checksum.h",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/w_file.c",
+          "path": "/usr/src/doomgeneric/w_file.c",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/w_file.h",
+          "path": "/usr/src/doomgeneric/w_file.h",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/w_file_stdc.c",
+          "path": "/usr/src/doomgeneric/w_file_stdc.c",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/w_main.c",
+          "path": "/usr/src/doomgeneric/w_main.c",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/w_main.h",
+          "path": "/usr/src/doomgeneric/w_main.h",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/w_merge.h",
+          "path": "/usr/src/doomgeneric/w_merge.h",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/w_wad.c",
+          "path": "/usr/src/doomgeneric/w_wad.c",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/w_wad.h",
+          "path": "/usr/src/doomgeneric/w_wad.h",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/wi_stuff.c",
+          "path": "/usr/src/doomgeneric/wi_stuff.c",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/wi_stuff.h",
+          "path": "/usr/src/doomgeneric/wi_stuff.h",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/z_zone.c",
+          "path": "/usr/src/doomgeneric/z_zone.c",
+          "mode": "0644"
+        },
+        {
+          "from": "src/doomgeneric/z_zone.h",
+          "path": "/usr/src/doomgeneric/z_zone.h",
+          "mode": "0644"
+        }
+      ]
+    }
+  ]
+}

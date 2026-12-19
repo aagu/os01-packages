@@ -1,0 +1,609 @@
+{
+  "name": "tinycc",
+  "version": "0.9.28",
+  "revision": 1,
+  "license": "LGPL-2.1-or-later",
+  "sources": [
+    "source.json",
+    "recipe.json",
+    "build.mk",
+    "export.py",
+    "config/",
+    "patches/"
+  ],
+  "patches": [
+    {
+      "file": "patches/0001-os01-static-elf-layout.patch",
+      "sha256": "4274e2356b42f98427cb727f84165bad3660e3f7aefffb49ef3335700f6e7de6"
+    },
+    {
+      "file": "patches/0002-os01-full-read-zero-len.patch",
+      "sha256": "e41ed67bf833e8db3a5c9dd9e85e3a591accf4462e0c26689c7777954e1628c6"
+    }
+  ],
+  "build_requires": [
+    "host:clang",
+    "target:libc-dev"
+  ],
+  "outputs": [
+    {
+      "name": "tinycc",
+      "target": "tcc.elf",
+      "requires": [
+        "libc-dev"
+      ],
+      "files": [
+        {
+          "from": "tcc.elf",
+          "path": "/bin/tcc",
+          "mode": "0755"
+        },
+        {
+          "from": "sdk-include/arpa/inet.h",
+          "path": "/usr/include/arpa/inet.h",
+          "mode": "0644"
+        },
+        {
+          "from": "sdk-include/assert.h",
+          "path": "/usr/include/assert.h",
+          "mode": "0644"
+        },
+        {
+          "from": "sdk-include/byteswap.h",
+          "path": "/usr/include/byteswap.h",
+          "mode": "0644"
+        },
+        {
+          "from": "sdk-include/chacha20.h",
+          "path": "/usr/include/chacha20.h",
+          "mode": "0644"
+        },
+        {
+          "from": "sdk-include/ctype.h",
+          "path": "/usr/include/ctype.h",
+          "mode": "0644"
+        },
+        {
+          "from": "sdk-include/dirent.h",
+          "path": "/usr/include/dirent.h",
+          "mode": "0644"
+        },
+        {
+          "from": "sdk-include/endian.h",
+          "path": "/usr/include/endian.h",
+          "mode": "0644"
+        },
+        {
+          "from": "sdk-include/errno.h",
+          "path": "/usr/include/errno.h",
+          "mode": "0644"
+        },
+        {
+          "from": "sdk-include/fcntl.h",
+          "path": "/usr/include/fcntl.h",
+          "mode": "0644"
+        },
+        {
+          "from": "sdk-include/features.h",
+          "path": "/usr/include/features.h",
+          "mode": "0644"
+        },
+        {
+          "from": "sdk-include/float.h",
+          "path": "/usr/include/float.h",
+          "mode": "0644"
+        },
+        {
+          "from": "sdk-include/fnmatch.h",
+          "path": "/usr/include/fnmatch.h",
+          "mode": "0644"
+        },
+        {
+          "from": "sdk-include/getopt.h",
+          "path": "/usr/include/getopt.h",
+          "mode": "0644"
+        },
+        {
+          "from": "sdk-include/glob.h",
+          "path": "/usr/include/glob.h",
+          "mode": "0644"
+        },
+        {
+          "from": "sdk-include/grp.h",
+          "path": "/usr/include/grp.h",
+          "mode": "0644"
+        },
+        {
+          "from": "sdk-include/inttypes.h",
+          "path": "/usr/include/inttypes.h",
+          "mode": "0644"
+        },
+        {
+          "from": "sdk-include/libc_arch/aarch64/div.h",
+          "path": "/usr/include/libc_arch/aarch64/div.h",
+          "mode": "0644"
+        },
+        {
+          "from": "sdk-include/libc_arch/aarch64/float_abi.h",
+          "path": "/usr/include/libc_arch/aarch64/float_abi.h",
+          "mode": "0644"
+        },
+        {
+          "from": "sdk-include/libc_arch/aarch64/setjmp.h",
+          "path": "/usr/include/libc_arch/aarch64/setjmp.h",
+          "mode": "0644"
+        },
+        {
+          "from": "sdk-include/libc_arch/aarch64/syscall.h",
+          "path": "/usr/include/libc_arch/aarch64/syscall.h",
+          "mode": "0644"
+        },
+        {
+          "from": "sdk-include/libc_arch/aarch64/tls.h",
+          "path": "/usr/include/libc_arch/aarch64/tls.h",
+          "mode": "0644"
+        },
+        {
+          "from": "sdk-include/libc_arch/div.h",
+          "path": "/usr/include/libc_arch/div.h",
+          "mode": "0644"
+        },
+        {
+          "from": "sdk-include/libc_arch/float_abi.h",
+          "path": "/usr/include/libc_arch/float_abi.h",
+          "mode": "0644"
+        },
+        {
+          "from": "sdk-include/libc_arch/setjmp.h",
+          "path": "/usr/include/libc_arch/setjmp.h",
+          "mode": "0644"
+        },
+        {
+          "from": "sdk-include/libc_arch/syscall.h",
+          "path": "/usr/include/libc_arch/syscall.h",
+          "mode": "0644"
+        },
+        {
+          "from": "sdk-include/libc_arch/tls.h",
+          "path": "/usr/include/libc_arch/tls.h",
+          "mode": "0644"
+        },
+        {
+          "from": "sdk-include/libc_arch/x86_64/div.h",
+          "path": "/usr/include/libc_arch/x86_64/div.h",
+          "mode": "0644"
+        },
+        {
+          "from": "sdk-include/libc_arch/x86_64/float_abi.h",
+          "path": "/usr/include/libc_arch/x86_64/float_abi.h",
+          "mode": "0644"
+        },
+        {
+          "from": "sdk-include/libc_arch/x86_64/setjmp.h",
+          "path": "/usr/include/libc_arch/x86_64/setjmp.h",
+          "mode": "0644"
+        },
+        {
+          "from": "sdk-include/libc_arch/x86_64/syscall.h",
+          "path": "/usr/include/libc_arch/x86_64/syscall.h",
+          "mode": "0644"
+        },
+        {
+          "from": "sdk-include/libc_arch/x86_64/tls.h",
+          "path": "/usr/include/libc_arch/x86_64/tls.h",
+          "mode": "0644"
+        },
+        {
+          "from": "sdk-include/libgen.h",
+          "path": "/usr/include/libgen.h",
+          "mode": "0644"
+        },
+        {
+          "from": "sdk-include/limits.h",
+          "path": "/usr/include/limits.h",
+          "mode": "0644"
+        },
+        {
+          "from": "sdk-include/list.h",
+          "path": "/usr/include/list.h",
+          "mode": "0644"
+        },
+        {
+          "from": "sdk-include/malloc.h",
+          "path": "/usr/include/malloc.h",
+          "mode": "0644"
+        },
+        {
+          "from": "sdk-include/math.h",
+          "path": "/usr/include/math.h",
+          "mode": "0644"
+        },
+        {
+          "from": "sdk-include/mntent.h",
+          "path": "/usr/include/mntent.h",
+          "mode": "0644"
+        },
+        {
+          "from": "sdk-include/net/ethernet.h",
+          "path": "/usr/include/net/ethernet.h",
+          "mode": "0644"
+        },
+        {
+          "from": "sdk-include/net/if.h",
+          "path": "/usr/include/net/if.h",
+          "mode": "0644"
+        },
+        {
+          "from": "sdk-include/net/if_arp.h",
+          "path": "/usr/include/net/if_arp.h",
+          "mode": "0644"
+        },
+        {
+          "from": "sdk-include/netdb.h",
+          "path": "/usr/include/netdb.h",
+          "mode": "0644"
+        },
+        {
+          "from": "sdk-include/netinet/in.h",
+          "path": "/usr/include/netinet/in.h",
+          "mode": "0644"
+        },
+        {
+          "from": "sdk-include/paths.h",
+          "path": "/usr/include/paths.h",
+          "mode": "0644"
+        },
+        {
+          "from": "sdk-include/poll.h",
+          "path": "/usr/include/poll.h",
+          "mode": "0644"
+        },
+        {
+          "from": "sdk-include/pthread.h",
+          "path": "/usr/include/pthread.h",
+          "mode": "0644"
+        },
+        {
+          "from": "sdk-include/pthread/futex_lock.h",
+          "path": "/usr/include/pthread/futex_lock.h",
+          "mode": "0644"
+        },
+        {
+          "from": "sdk-include/pthread/tcb.h",
+          "path": "/usr/include/pthread/tcb.h",
+          "mode": "0644"
+        },
+        {
+          "from": "sdk-include/pty.h",
+          "path": "/usr/include/pty.h",
+          "mode": "0644"
+        },
+        {
+          "from": "sdk-include/pwd.h",
+          "path": "/usr/include/pwd.h",
+          "mode": "0644"
+        },
+        {
+          "from": "sdk-include/queue.h",
+          "path": "/usr/include/queue.h",
+          "mode": "0644"
+        },
+        {
+          "from": "sdk-include/rbtree.h",
+          "path": "/usr/include/rbtree.h",
+          "mode": "0644"
+        },
+        {
+          "from": "sdk-include/regex.h",
+          "path": "/usr/include/regex.h",
+          "mode": "0644"
+        },
+        {
+          "from": "sdk-include/sched.h",
+          "path": "/usr/include/sched.h",
+          "mode": "0644"
+        },
+        {
+          "from": "sdk-include/setjmp.h",
+          "path": "/usr/include/setjmp.h",
+          "mode": "0644"
+        },
+        {
+          "from": "sdk-include/signal.h",
+          "path": "/usr/include/signal.h",
+          "mode": "0644"
+        },
+        {
+          "from": "sdk-include/stdarg.h",
+          "path": "/usr/include/stdarg.h",
+          "mode": "0644"
+        },
+        {
+          "from": "sdk-include/stdbool.h",
+          "path": "/usr/include/stdbool.h",
+          "mode": "0644"
+        },
+        {
+          "from": "sdk-include/stddef.h",
+          "path": "/usr/include/stddef.h",
+          "mode": "0644"
+        },
+        {
+          "from": "sdk-include/stdint.h",
+          "path": "/usr/include/stdint.h",
+          "mode": "0644"
+        },
+        {
+          "from": "sdk-include/stdio.h",
+          "path": "/usr/include/stdio.h",
+          "mode": "0644"
+        },
+        {
+          "from": "sdk-include/stdio/file.h",
+          "path": "/usr/include/stdio/file.h",
+          "mode": "0644"
+        },
+        {
+          "from": "sdk-include/stdio/internal.h",
+          "path": "/usr/include/stdio/internal.h",
+          "mode": "0644"
+        },
+        {
+          "from": "sdk-include/stdlib.h",
+          "path": "/usr/include/stdlib.h",
+          "mode": "0644"
+        },
+        {
+          "from": "sdk-include/stdlib/floatscan.h",
+          "path": "/usr/include/stdlib/floatscan.h",
+          "mode": "0644"
+        },
+        {
+          "from": "sdk-include/stdlib/strtox.h",
+          "path": "/usr/include/stdlib/strtox.h",
+          "mode": "0644"
+        },
+        {
+          "from": "sdk-include/string.h",
+          "path": "/usr/include/string.h",
+          "mode": "0644"
+        },
+        {
+          "from": "sdk-include/strings.h",
+          "path": "/usr/include/strings.h",
+          "mode": "0644"
+        },
+        {
+          "from": "sdk-include/sys/auxv.h",
+          "path": "/usr/include/sys/auxv.h",
+          "mode": "0644"
+        },
+        {
+          "from": "sdk-include/sys/cdefs.h",
+          "path": "/usr/include/sys/cdefs.h",
+          "mode": "0644"
+        },
+        {
+          "from": "sdk-include/sys/event.h",
+          "path": "/usr/include/sys/event.h",
+          "mode": "0644"
+        },
+        {
+          "from": "sdk-include/sys/futex.h",
+          "path": "/usr/include/sys/futex.h",
+          "mode": "0644"
+        },
+        {
+          "from": "sdk-include/sys/ioctl.h",
+          "path": "/usr/include/sys/ioctl.h",
+          "mode": "0644"
+        },
+        {
+          "from": "sdk-include/sys/mman.h",
+          "path": "/usr/include/sys/mman.h",
+          "mode": "0644"
+        },
+        {
+          "from": "sdk-include/sys/param.h",
+          "path": "/usr/include/sys/param.h",
+          "mode": "0644"
+        },
+        {
+          "from": "sdk-include/sys/prctl.h",
+          "path": "/usr/include/sys/prctl.h",
+          "mode": "0644"
+        },
+        {
+          "from": "sdk-include/sys/random.h",
+          "path": "/usr/include/sys/random.h",
+          "mode": "0644"
+        },
+        {
+          "from": "sdk-include/sys/resource.h",
+          "path": "/usr/include/sys/resource.h",
+          "mode": "0644"
+        },
+        {
+          "from": "sdk-include/sys/select.h",
+          "path": "/usr/include/sys/select.h",
+          "mode": "0644"
+        },
+        {
+          "from": "sdk-include/sys/socket.h",
+          "path": "/usr/include/sys/socket.h",
+          "mode": "0644"
+        },
+        {
+          "from": "sdk-include/sys/ssp.h",
+          "path": "/usr/include/sys/ssp.h",
+          "mode": "0644"
+        },
+        {
+          "from": "sdk-include/sys/stat.h",
+          "path": "/usr/include/sys/stat.h",
+          "mode": "0644"
+        },
+        {
+          "from": "sdk-include/sys/statfs.h",
+          "path": "/usr/include/sys/statfs.h",
+          "mode": "0644"
+        },
+        {
+          "from": "sdk-include/sys/syscall.h",
+          "path": "/usr/include/sys/syscall.h",
+          "mode": "0644"
+        },
+        {
+          "from": "sdk-include/sys/sysmacros.h",
+          "path": "/usr/include/sys/sysmacros.h",
+          "mode": "0644"
+        },
+        {
+          "from": "sdk-include/sys/thread.h",
+          "path": "/usr/include/sys/thread.h",
+          "mode": "0644"
+        },
+        {
+          "from": "sdk-include/sys/time.h",
+          "path": "/usr/include/sys/time.h",
+          "mode": "0644"
+        },
+        {
+          "from": "sdk-include/sys/times.h",
+          "path": "/usr/include/sys/times.h",
+          "mode": "0644"
+        },
+        {
+          "from": "sdk-include/sys/types.h",
+          "path": "/usr/include/sys/types.h",
+          "mode": "0644"
+        },
+        {
+          "from": "sdk-include/sys/uio.h",
+          "path": "/usr/include/sys/uio.h",
+          "mode": "0644"
+        },
+        {
+          "from": "sdk-include/sys/un.h",
+          "path": "/usr/include/sys/un.h",
+          "mode": "0644"
+        },
+        {
+          "from": "sdk-include/sys/utsname.h",
+          "path": "/usr/include/sys/utsname.h",
+          "mode": "0644"
+        },
+        {
+          "from": "sdk-include/sys/wait.h",
+          "path": "/usr/include/sys/wait.h",
+          "mode": "0644"
+        },
+        {
+          "from": "sdk-include/sys/xattr.h",
+          "path": "/usr/include/sys/xattr.h",
+          "mode": "0644"
+        },
+        {
+          "from": "sdk-include/termios.h",
+          "path": "/usr/include/termios.h",
+          "mode": "0644"
+        },
+        {
+          "from": "sdk-include/time.h",
+          "path": "/usr/include/time.h",
+          "mode": "0644"
+        },
+        {
+          "from": "sdk-include/time/calendar.h",
+          "path": "/usr/include/time/calendar.h",
+          "mode": "0644"
+        },
+        {
+          "from": "sdk-include/unistd.h",
+          "path": "/usr/include/unistd.h",
+          "mode": "0644"
+        },
+        {
+          "from": "sdk-lib/crt0.o",
+          "path": "/usr/lib/crt1.o",
+          "mode": "0644"
+        },
+        {
+          "from": "crti.o",
+          "path": "/usr/lib/crti.o",
+          "mode": "0644"
+        },
+        {
+          "from": "crtn.o",
+          "path": "/usr/lib/crtn.o",
+          "mode": "0644"
+        },
+        {
+          "from": "sdk-lib/libc.a",
+          "path": "/usr/lib/libc.a",
+          "mode": "0644"
+        },
+        {
+          "from": "sdk-lib/libm.a",
+          "path": "/usr/lib/libm.a",
+          "mode": "0644"
+        },
+        {
+          "from": "tcc-include/float.h",
+          "path": "/usr/lib/tcc/include/float.h",
+          "mode": "0644"
+        },
+        {
+          "from": "tcc-include/stdalign.h",
+          "path": "/usr/lib/tcc/include/stdalign.h",
+          "mode": "0644"
+        },
+        {
+          "from": "tcc-include/stdarg.h",
+          "path": "/usr/lib/tcc/include/stdarg.h",
+          "mode": "0644"
+        },
+        {
+          "from": "tcc-include/stdatomic.h",
+          "path": "/usr/lib/tcc/include/stdatomic.h",
+          "mode": "0644"
+        },
+        {
+          "from": "tcc-include/stdbool.h",
+          "path": "/usr/lib/tcc/include/stdbool.h",
+          "mode": "0644"
+        },
+        {
+          "from": "tcc-include/stddef.h",
+          "path": "/usr/lib/tcc/include/stddef.h",
+          "mode": "0644"
+        },
+        {
+          "from": "tcc-include/stdnoreturn.h",
+          "path": "/usr/lib/tcc/include/stdnoreturn.h",
+          "mode": "0644"
+        },
+        {
+          "from": "tcc-include/tgmath.h",
+          "path": "/usr/lib/tcc/include/tgmath.h",
+          "mode": "0644"
+        },
+        {
+          "from": "tcc-include/varargs.h",
+          "path": "/usr/lib/tcc/include/varargs.h",
+          "mode": "0644"
+        },
+        {
+          "from": "libtcc1.a",
+          "path": "/usr/lib/tcc/libtcc1.a",
+          "mode": "0644"
+        },
+        {
+          "from": "COPYING",
+          "path": "/usr/share/licenses/tinycc/COPYING",
+          "mode": "0644"
+        }
+      ]
+    }
+  ]
+}
