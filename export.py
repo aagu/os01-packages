@@ -126,6 +126,9 @@ def _validate_outputs(recipe: dict[str, Any]) -> None:
         files = out.get("files")
         if not isinstance(files, list) or not files:
             raise ExportError(f"output {name!r} must declare files")
+        domain = out.get("domain", "target")
+        if domain not in ("target", "host"):
+            raise ExportError(f"output {name!r} has invalid domain {domain!r}")
         for spec in files:
             if not isinstance(spec, dict):
                 raise ExportError(f"output {name!r} file entry must be an object")

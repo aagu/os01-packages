@@ -14,6 +14,7 @@ import hashlib
 import io
 import json
 import os
+import platform
 import shutil
 import subprocess
 import sys
@@ -80,6 +81,90 @@ def _elf_machine(data: bytes, what: str) -> int:
     else:
         raise BuildError(f"{what}: unsupported ELF byte order")
     return int.from_bytes(data[18:20], endian)
+
+
+HOST_MACHINES = {
+    "x86_64": 62,
+    "amd64": 62,
+    "aarch64": 183,
+    "arm64": 183,
+}
+
+
+def _host_machine() -> int:
+    machine = platform.machine().lower()
+    if machine not in HOST_MACHINES:
+        raise BuildError(f"unsupported host architecture: {machine!r}")
+    return HOST_MACHINES[machine]
+
+
+def _validate_archive(data: bytes, expected_machine: int, what: str) -> None:
+    """Validate that every ELF member of a SysV ar archive matches one machine."""
+    if not data.startswith(b"!<arch>\n"):
+        raise BuildError(f"{what}: invalid archive header")
+    offset = 8
+    found = 0
+    while offset + 60 <= len(data):
+        header = data[offset:offset + 60]
+        if header[58:60] != b"`\n":
+            raise BuildError(f"{what}: malformed archive member header")
+        raw_name = header[0:16].decode("ascii", errors="replace").strip()
+        raw_size = header[48:58].decode("ascii", errors="replace").strip()
+        try:
+            size = int(raw_size)
+        except ValueError as exc:
+            raise BuildError(f"{what}: invalid archive member size {raw_size!r}") from exc
+        body_start = offset + 60
+        body_end = body_start + size
+        if body_end > len(data):
+            raise BuildError(f"{what}: truncated archive member {raw_name!r}")
+        body = data[body_start:body_end]
+        if raw_name not in ("/", "//", "/SYM64/", "__.SYMDEF", "__.SYMDEF SORTED"):
+            if body[:4] == b"\x7fELF":
+                actual = _elf_machine(body, f"{what}({raw_name})")
+                if actual != expected_machine:
+                    raise BuildError(
+                        f"wrong architecture archive member for {what}: {raw_name} has ELF "
+                        f"machine {actual}, expected {expected_machine}"
+                    )
+                found += 1
+        offset = body_end + (size & 1)
+    if offset != len(data):
+        raise BuildError(f"{what}: trailing bytes in archive")
+    if found == 0:
+        raise BuildError(f"{what}: archive contains no ELF members")
+
+
+def validate_output_data(
+    data: bytes,
+    *,
+    domain: str,
+    target_machine: int,
+    host_machine: int,
+    what: str,
+) -> None:
+    """Reject host archives in target outputs and vice versa."""
+    expected = host_machine if domain == "host" else target_machine
+    if data[:4] == b"\x7fELF":
+        actual = _elf_machine(data, what)
+        if actual != expected:
+            raise BuildError(
+                f"wrong architecture output for {what}: expected ELF machine {expected}, got {actual}"
+            )
+    elif data.startswith(b"!<arch>\n"):
+        _validate_archive(data, expected, what)
+
+
+def resolve_host_toolchain(args: Any) -> tuple[str, str]:
+    raw_cc = getattr(args, "host_cc", None) or os.environ.get("HOST_CC") or "cc"
+    raw_ar = getattr(args, "host_ar", None) or os.environ.get("HOST_AR") or "ar"
+    host_cc = shutil.which(raw_cc)
+    if not host_cc:
+        raise BuildError(f"host toolchain compiler not found: {raw_cc}")
+    host_ar = shutil.which(raw_ar)
+    if not host_ar:
+        raise BuildError(f"host toolchain archiver not found: {raw_ar}")
+    return host_cc, host_ar
 
 
 def _run(cmd: list[str], *, cwd: Path | None = None, env: dict[str, str] | None = None, what: str) -> subprocess.CompletedProcess:
@@ -426,6 +511,15 @@ def build_candidate(args: argparse.Namespace) -> dict[str, Any]:
     try:
         sdk_root = extract_sdk(sdk, temp_work / "sdk")
         cc, ar = resolve_toolchain(sdk, args.cc, args.ar)
+        host_machine = _host_machine()
+        has_host_output = any(
+            spec.get("domain", "target") == "host" for spec in recipe["outputs"]
+        )
+        if has_host_output:
+            host_cc, host_ar = resolve_host_toolchain(args)
+        else:
+            host_cc = getattr(args, "host_cc", None) or os.environ.get("HOST_CC") or "cc"
+            host_ar = getattr(args, "host_ar", None) or os.environ.get("HOST_AR") or "ar"
         sources_dir = Path(args.sources_dir).resolve() if args.sources_dir else ROOT / "build" / "sources"
         source_dir = Path(args.source_dir).resolve() if args.source_dir else None
         src_dir = prepare_source(
@@ -444,6 +538,7 @@ def build_candidate(args: argparse.Namespace) -> dict[str, Any]:
         make_cmd = [
             "make",
             "--no-print-directory",
+            f"-j{max(1, os.cpu_count() or 1)}",
             "-f",
             str(package_dir / "build.mk"),
             f"SDK_ROOT={sdk_root}",
@@ -451,6 +546,8 @@ def build_candidate(args: argparse.Namespace) -> dict[str, Any]:
             f"OUT_DIR={out_dir}",
             f"CC={cc}",
             f"AR={ar}",
+            f"HOST_CC={host_cc}",
+            f"HOST_AR={host_ar}",
             f"TARGET={sdk['target']}",
             f"ARCH_FLAGS={arch['flags']}",
             f"PKG_NAME={args.package}",
@@ -483,13 +580,14 @@ def build_candidate(args: argparse.Namespace) -> dict[str, Any]:
                     raise BuildError(f"invalid file mode {mode_str!r} for {dest}") from exc
                 built = out_dir / file_spec["from"]
                 data = built.read_bytes()
-                if data[:4] == b"\x7fELF":
-                    machine = _elf_machine(data, f"output {out_name}:{dest}")
-                    if machine != arch["elf_machine"]:
-                        raise BuildError(
-                            f"wrong architecture output for {out_name}:{dest}: expected ELF machine "
-                            f"{arch['elf_machine']}, got {machine}"
-                        )
+                domain = spec.get("domain", "target")
+                validate_output_data(
+                    data,
+                    domain=domain,
+                    target_machine=arch["elf_machine"],
+                    host_machine=host_machine,
+                    what=f"output {out_name}:{dest}",
+                )
                 rel_dest = dest.lstrip("/")
                 stage_rel = f"{out_name}/{rel_dest}"
                 target = staging / stage_rel
@@ -509,6 +607,7 @@ def build_candidate(args: argparse.Namespace) -> dict[str, Any]:
             digest = _output_archive_digest(tar_inputs)
             outputs_manifest[out_name] = {
                 "target": spec.get("target"),
+                "domain": spec.get("domain", "target"),
                 "requires": list(spec.get("requires", [])),
                 "digest": digest,
                 "files": staged_files,
@@ -575,6 +674,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--output-dir", type=Path, default=None)
     parser.add_argument("--cc", default=None)
     parser.add_argument("--ar", default=None)
+    parser.add_argument("--host-cc", default=None)
+    parser.add_argument("--host-ar", default=None)
     args = parser.parse_args(argv)
     try:
         result = build_candidate(args)

@@ -1,0 +1,1026 @@
+{
+  "name": "mbedtls",
+  "version": "3.6.2",
+  "revision": 1,
+  "sources": [
+    "source.json",
+    "recipe.json",
+    "build.mk",
+    "export.py",
+    "config/"
+  ],
+  "patches": [],
+  "build_requires": [
+    "host:clang",
+    "target:libc-dev"
+  ],
+  "outputs": [
+    {
+      "name": "mbedtls-dev",
+      "target": "mbedtls-dev",
+      "domain": "target",
+      "requires": [
+        "libc-dev"
+      ],
+      "files": [
+        {
+          "from": "target/usr/include/mbedtls/aes.h",
+          "path": "/usr/include/mbedtls/aes.h",
+          "mode": "0644"
+        },
+        {
+          "from": "target/usr/include/mbedtls/aria.h",
+          "path": "/usr/include/mbedtls/aria.h",
+          "mode": "0644"
+        },
+        {
+          "from": "target/usr/include/mbedtls/asn1.h",
+          "path": "/usr/include/mbedtls/asn1.h",
+          "mode": "0644"
+        },
+        {
+          "from": "target/usr/include/mbedtls/asn1write.h",
+          "path": "/usr/include/mbedtls/asn1write.h",
+          "mode": "0644"
+        },
+        {
+          "from": "target/usr/include/mbedtls/base64.h",
+          "path": "/usr/include/mbedtls/base64.h",
+          "mode": "0644"
+        },
+        {
+          "from": "target/usr/include/mbedtls/bignum.h",
+          "path": "/usr/include/mbedtls/bignum.h",
+          "mode": "0644"
+        },
+        {
+          "from": "target/usr/include/mbedtls/block_cipher.h",
+          "path": "/usr/include/mbedtls/block_cipher.h",
+          "mode": "0644"
+        },
+        {
+          "from": "target/usr/include/mbedtls/build_info.h",
+          "path": "/usr/include/mbedtls/build_info.h",
+          "mode": "0644"
+        },
+        {
+          "from": "target/usr/include/mbedtls/camellia.h",
+          "path": "/usr/include/mbedtls/camellia.h",
+          "mode": "0644"
+        },
+        {
+          "from": "target/usr/include/mbedtls/ccm.h",
+          "path": "/usr/include/mbedtls/ccm.h",
+          "mode": "0644"
+        },
+        {
+          "from": "target/usr/include/mbedtls/chacha20.h",
+          "path": "/usr/include/mbedtls/chacha20.h",
+          "mode": "0644"
+        },
+        {
+          "from": "target/usr/include/mbedtls/chachapoly.h",
+          "path": "/usr/include/mbedtls/chachapoly.h",
+          "mode": "0644"
+        },
+        {
+          "from": "target/usr/include/mbedtls/check_config.h",
+          "path": "/usr/include/mbedtls/check_config.h",
+          "mode": "0644"
+        },
+        {
+          "from": "target/usr/include/mbedtls/cipher.h",
+          "path": "/usr/include/mbedtls/cipher.h",
+          "mode": "0644"
+        },
+        {
+          "from": "target/usr/include/mbedtls/cmac.h",
+          "path": "/usr/include/mbedtls/cmac.h",
+          "mode": "0644"
+        },
+        {
+          "from": "target/usr/include/mbedtls/compat-2.x.h",
+          "path": "/usr/include/mbedtls/compat-2.x.h",
+          "mode": "0644"
+        },
+        {
+          "from": "target/usr/include/mbedtls/config_adjust_legacy_crypto.h",
+          "path": "/usr/include/mbedtls/config_adjust_legacy_crypto.h",
+          "mode": "0644"
+        },
+        {
+          "from": "target/usr/include/mbedtls/config_adjust_legacy_from_psa.h",
+          "path": "/usr/include/mbedtls/config_adjust_legacy_from_psa.h",
+          "mode": "0644"
+        },
+        {
+          "from": "target/usr/include/mbedtls/config_adjust_psa_from_legacy.h",
+          "path": "/usr/include/mbedtls/config_adjust_psa_from_legacy.h",
+          "mode": "0644"
+        },
+        {
+          "from": "target/usr/include/mbedtls/config_adjust_psa_superset_legacy.h",
+          "path": "/usr/include/mbedtls/config_adjust_psa_superset_legacy.h",
+          "mode": "0644"
+        },
+        {
+          "from": "target/usr/include/mbedtls/config_adjust_ssl.h",
+          "path": "/usr/include/mbedtls/config_adjust_ssl.h",
+          "mode": "0644"
+        },
+        {
+          "from": "target/usr/include/mbedtls/config_adjust_x509.h",
+          "path": "/usr/include/mbedtls/config_adjust_x509.h",
+          "mode": "0644"
+        },
+        {
+          "from": "target/usr/include/mbedtls/config_psa.h",
+          "path": "/usr/include/mbedtls/config_psa.h",
+          "mode": "0644"
+        },
+        {
+          "from": "target/usr/include/mbedtls/constant_time.h",
+          "path": "/usr/include/mbedtls/constant_time.h",
+          "mode": "0644"
+        },
+        {
+          "from": "target/usr/include/mbedtls/ctr_drbg.h",
+          "path": "/usr/include/mbedtls/ctr_drbg.h",
+          "mode": "0644"
+        },
+        {
+          "from": "target/usr/include/mbedtls/debug.h",
+          "path": "/usr/include/mbedtls/debug.h",
+          "mode": "0644"
+        },
+        {
+          "from": "target/usr/include/mbedtls/des.h",
+          "path": "/usr/include/mbedtls/des.h",
+          "mode": "0644"
+        },
+        {
+          "from": "target/usr/include/mbedtls/dhm.h",
+          "path": "/usr/include/mbedtls/dhm.h",
+          "mode": "0644"
+        },
+        {
+          "from": "target/usr/include/mbedtls/ecdh.h",
+          "path": "/usr/include/mbedtls/ecdh.h",
+          "mode": "0644"
+        },
+        {
+          "from": "target/usr/include/mbedtls/ecdsa.h",
+          "path": "/usr/include/mbedtls/ecdsa.h",
+          "mode": "0644"
+        },
+        {
+          "from": "target/usr/include/mbedtls/ecjpake.h",
+          "path": "/usr/include/mbedtls/ecjpake.h",
+          "mode": "0644"
+        },
+        {
+          "from": "target/usr/include/mbedtls/ecp.h",
+          "path": "/usr/include/mbedtls/ecp.h",
+          "mode": "0644"
+        },
+        {
+          "from": "target/usr/include/mbedtls/entropy.h",
+          "path": "/usr/include/mbedtls/entropy.h",
+          "mode": "0644"
+        },
+        {
+          "from": "target/usr/include/mbedtls/error.h",
+          "path": "/usr/include/mbedtls/error.h",
+          "mode": "0644"
+        },
+        {
+          "from": "target/usr/include/mbedtls/gcm.h",
+          "path": "/usr/include/mbedtls/gcm.h",
+          "mode": "0644"
+        },
+        {
+          "from": "target/usr/include/mbedtls/hkdf.h",
+          "path": "/usr/include/mbedtls/hkdf.h",
+          "mode": "0644"
+        },
+        {
+          "from": "target/usr/include/mbedtls/hmac_drbg.h",
+          "path": "/usr/include/mbedtls/hmac_drbg.h",
+          "mode": "0644"
+        },
+        {
+          "from": "target/usr/include/mbedtls/lms.h",
+          "path": "/usr/include/mbedtls/lms.h",
+          "mode": "0644"
+        },
+        {
+          "from": "target/usr/include/mbedtls/mbedtls_config.h",
+          "path": "/usr/include/mbedtls/mbedtls_config.h",
+          "mode": "0644"
+        },
+        {
+          "from": "target/usr/include/mbedtls/md.h",
+          "path": "/usr/include/mbedtls/md.h",
+          "mode": "0644"
+        },
+        {
+          "from": "target/usr/include/mbedtls/md5.h",
+          "path": "/usr/include/mbedtls/md5.h",
+          "mode": "0644"
+        },
+        {
+          "from": "target/usr/include/mbedtls/memory_buffer_alloc.h",
+          "path": "/usr/include/mbedtls/memory_buffer_alloc.h",
+          "mode": "0644"
+        },
+        {
+          "from": "target/usr/include/mbedtls/net_sockets.h",
+          "path": "/usr/include/mbedtls/net_sockets.h",
+          "mode": "0644"
+        },
+        {
+          "from": "target/usr/include/mbedtls/nist_kw.h",
+          "path": "/usr/include/mbedtls/nist_kw.h",
+          "mode": "0644"
+        },
+        {
+          "from": "target/usr/include/mbedtls/oid.h",
+          "path": "/usr/include/mbedtls/oid.h",
+          "mode": "0644"
+        },
+        {
+          "from": "target/usr/include/mbedtls/pem.h",
+          "path": "/usr/include/mbedtls/pem.h",
+          "mode": "0644"
+        },
+        {
+          "from": "target/usr/include/mbedtls/pk.h",
+          "path": "/usr/include/mbedtls/pk.h",
+          "mode": "0644"
+        },
+        {
+          "from": "target/usr/include/mbedtls/pkcs12.h",
+          "path": "/usr/include/mbedtls/pkcs12.h",
+          "mode": "0644"
+        },
+        {
+          "from": "target/usr/include/mbedtls/pkcs5.h",
+          "path": "/usr/include/mbedtls/pkcs5.h",
+          "mode": "0644"
+        },
+        {
+          "from": "target/usr/include/mbedtls/pkcs7.h",
+          "path": "/usr/include/mbedtls/pkcs7.h",
+          "mode": "0644"
+        },
+        {
+          "from": "target/usr/include/mbedtls/platform.h",
+          "path": "/usr/include/mbedtls/platform.h",
+          "mode": "0644"
+        },
+        {
+          "from": "target/usr/include/mbedtls/platform_time.h",
+          "path": "/usr/include/mbedtls/platform_time.h",
+          "mode": "0644"
+        },
+        {
+          "from": "target/usr/include/mbedtls/platform_util.h",
+          "path": "/usr/include/mbedtls/platform_util.h",
+          "mode": "0644"
+        },
+        {
+          "from": "target/usr/include/mbedtls/poly1305.h",
+          "path": "/usr/include/mbedtls/poly1305.h",
+          "mode": "0644"
+        },
+        {
+          "from": "target/usr/include/mbedtls/private_access.h",
+          "path": "/usr/include/mbedtls/private_access.h",
+          "mode": "0644"
+        },
+        {
+          "from": "target/usr/include/mbedtls/psa_util.h",
+          "path": "/usr/include/mbedtls/psa_util.h",
+          "mode": "0644"
+        },
+        {
+          "from": "target/usr/include/mbedtls/ripemd160.h",
+          "path": "/usr/include/mbedtls/ripemd160.h",
+          "mode": "0644"
+        },
+        {
+          "from": "target/usr/include/mbedtls/rsa.h",
+          "path": "/usr/include/mbedtls/rsa.h",
+          "mode": "0644"
+        },
+        {
+          "from": "target/usr/include/mbedtls/sha1.h",
+          "path": "/usr/include/mbedtls/sha1.h",
+          "mode": "0644"
+        },
+        {
+          "from": "target/usr/include/mbedtls/sha256.h",
+          "path": "/usr/include/mbedtls/sha256.h",
+          "mode": "0644"
+        },
+        {
+          "from": "target/usr/include/mbedtls/sha3.h",
+          "path": "/usr/include/mbedtls/sha3.h",
+          "mode": "0644"
+        },
+        {
+          "from": "target/usr/include/mbedtls/sha512.h",
+          "path": "/usr/include/mbedtls/sha512.h",
+          "mode": "0644"
+        },
+        {
+          "from": "target/usr/include/mbedtls/ssl.h",
+          "path": "/usr/include/mbedtls/ssl.h",
+          "mode": "0644"
+        },
+        {
+          "from": "target/usr/include/mbedtls/ssl_cache.h",
+          "path": "/usr/include/mbedtls/ssl_cache.h",
+          "mode": "0644"
+        },
+        {
+          "from": "target/usr/include/mbedtls/ssl_ciphersuites.h",
+          "path": "/usr/include/mbedtls/ssl_ciphersuites.h",
+          "mode": "0644"
+        },
+        {
+          "from": "target/usr/include/mbedtls/ssl_cookie.h",
+          "path": "/usr/include/mbedtls/ssl_cookie.h",
+          "mode": "0644"
+        },
+        {
+          "from": "target/usr/include/mbedtls/ssl_ticket.h",
+          "path": "/usr/include/mbedtls/ssl_ticket.h",
+          "mode": "0644"
+        },
+        {
+          "from": "target/usr/include/mbedtls/threading.h",
+          "path": "/usr/include/mbedtls/threading.h",
+          "mode": "0644"
+        },
+        {
+          "from": "target/usr/include/mbedtls/timing.h",
+          "path": "/usr/include/mbedtls/timing.h",
+          "mode": "0644"
+        },
+        {
+          "from": "target/usr/include/mbedtls/version.h",
+          "path": "/usr/include/mbedtls/version.h",
+          "mode": "0644"
+        },
+        {
+          "from": "target/usr/include/mbedtls/x509.h",
+          "path": "/usr/include/mbedtls/x509.h",
+          "mode": "0644"
+        },
+        {
+          "from": "target/usr/include/mbedtls/x509_crl.h",
+          "path": "/usr/include/mbedtls/x509_crl.h",
+          "mode": "0644"
+        },
+        {
+          "from": "target/usr/include/mbedtls/x509_crt.h",
+          "path": "/usr/include/mbedtls/x509_crt.h",
+          "mode": "0644"
+        },
+        {
+          "from": "target/usr/include/mbedtls/x509_csr.h",
+          "path": "/usr/include/mbedtls/x509_csr.h",
+          "mode": "0644"
+        },
+        {
+          "from": "target/usr/include/psa/build_info.h",
+          "path": "/usr/include/psa/build_info.h",
+          "mode": "0644"
+        },
+        {
+          "from": "target/usr/include/psa/crypto.h",
+          "path": "/usr/include/psa/crypto.h",
+          "mode": "0644"
+        },
+        {
+          "from": "target/usr/include/psa/crypto_adjust_auto_enabled.h",
+          "path": "/usr/include/psa/crypto_adjust_auto_enabled.h",
+          "mode": "0644"
+        },
+        {
+          "from": "target/usr/include/psa/crypto_adjust_config_dependencies.h",
+          "path": "/usr/include/psa/crypto_adjust_config_dependencies.h",
+          "mode": "0644"
+        },
+        {
+          "from": "target/usr/include/psa/crypto_adjust_config_key_pair_types.h",
+          "path": "/usr/include/psa/crypto_adjust_config_key_pair_types.h",
+          "mode": "0644"
+        },
+        {
+          "from": "target/usr/include/psa/crypto_adjust_config_synonyms.h",
+          "path": "/usr/include/psa/crypto_adjust_config_synonyms.h",
+          "mode": "0644"
+        },
+        {
+          "from": "target/usr/include/psa/crypto_builtin_composites.h",
+          "path": "/usr/include/psa/crypto_builtin_composites.h",
+          "mode": "0644"
+        },
+        {
+          "from": "target/usr/include/psa/crypto_builtin_key_derivation.h",
+          "path": "/usr/include/psa/crypto_builtin_key_derivation.h",
+          "mode": "0644"
+        },
+        {
+          "from": "target/usr/include/psa/crypto_builtin_primitives.h",
+          "path": "/usr/include/psa/crypto_builtin_primitives.h",
+          "mode": "0644"
+        },
+        {
+          "from": "target/usr/include/psa/crypto_compat.h",
+          "path": "/usr/include/psa/crypto_compat.h",
+          "mode": "0644"
+        },
+        {
+          "from": "target/usr/include/psa/crypto_config.h",
+          "path": "/usr/include/psa/crypto_config.h",
+          "mode": "0644"
+        },
+        {
+          "from": "target/usr/include/psa/crypto_driver_common.h",
+          "path": "/usr/include/psa/crypto_driver_common.h",
+          "mode": "0644"
+        },
+        {
+          "from": "target/usr/include/psa/crypto_driver_contexts_composites.h",
+          "path": "/usr/include/psa/crypto_driver_contexts_composites.h",
+          "mode": "0644"
+        },
+        {
+          "from": "target/usr/include/psa/crypto_driver_contexts_key_derivation.h",
+          "path": "/usr/include/psa/crypto_driver_contexts_key_derivation.h",
+          "mode": "0644"
+        },
+        {
+          "from": "target/usr/include/psa/crypto_driver_contexts_primitives.h",
+          "path": "/usr/include/psa/crypto_driver_contexts_primitives.h",
+          "mode": "0644"
+        },
+        {
+          "from": "target/usr/include/psa/crypto_extra.h",
+          "path": "/usr/include/psa/crypto_extra.h",
+          "mode": "0644"
+        },
+        {
+          "from": "target/usr/include/psa/crypto_legacy.h",
+          "path": "/usr/include/psa/crypto_legacy.h",
+          "mode": "0644"
+        },
+        {
+          "from": "target/usr/include/psa/crypto_platform.h",
+          "path": "/usr/include/psa/crypto_platform.h",
+          "mode": "0644"
+        },
+        {
+          "from": "target/usr/include/psa/crypto_se_driver.h",
+          "path": "/usr/include/psa/crypto_se_driver.h",
+          "mode": "0644"
+        },
+        {
+          "from": "target/usr/include/psa/crypto_sizes.h",
+          "path": "/usr/include/psa/crypto_sizes.h",
+          "mode": "0644"
+        },
+        {
+          "from": "target/usr/include/psa/crypto_struct.h",
+          "path": "/usr/include/psa/crypto_struct.h",
+          "mode": "0644"
+        },
+        {
+          "from": "target/usr/include/psa/crypto_types.h",
+          "path": "/usr/include/psa/crypto_types.h",
+          "mode": "0644"
+        },
+        {
+          "from": "target/usr/include/psa/crypto_values.h",
+          "path": "/usr/include/psa/crypto_values.h",
+          "mode": "0644"
+        },
+        {
+          "from": "target/usr/include/mbedtls/os01_mbedtls_config.h",
+          "path": "/usr/include/mbedtls/os01_mbedtls_config.h",
+          "mode": "0644"
+        },
+        {
+          "from": "target/usr/lib/libmbedtls.a",
+          "path": "/usr/lib/libmbedtls.a",
+          "mode": "0644"
+        }
+      ]
+    },
+    {
+      "name": "mbedtls-host",
+      "target": "mbedtls-host",
+      "domain": "host",
+      "files": [
+        {
+          "from": "host/usr/include/mbedtls/aes.h",
+          "path": "/usr/include/mbedtls/aes.h",
+          "mode": "0644"
+        },
+        {
+          "from": "host/usr/include/mbedtls/aria.h",
+          "path": "/usr/include/mbedtls/aria.h",
+          "mode": "0644"
+        },
+        {
+          "from": "host/usr/include/mbedtls/asn1.h",
+          "path": "/usr/include/mbedtls/asn1.h",
+          "mode": "0644"
+        },
+        {
+          "from": "host/usr/include/mbedtls/asn1write.h",
+          "path": "/usr/include/mbedtls/asn1write.h",
+          "mode": "0644"
+        },
+        {
+          "from": "host/usr/include/mbedtls/base64.h",
+          "path": "/usr/include/mbedtls/base64.h",
+          "mode": "0644"
+        },
+        {
+          "from": "host/usr/include/mbedtls/bignum.h",
+          "path": "/usr/include/mbedtls/bignum.h",
+          "mode": "0644"
+        },
+        {
+          "from": "host/usr/include/mbedtls/block_cipher.h",
+          "path": "/usr/include/mbedtls/block_cipher.h",
+          "mode": "0644"
+        },
+        {
+          "from": "host/usr/include/mbedtls/build_info.h",
+          "path": "/usr/include/mbedtls/build_info.h",
+          "mode": "0644"
+        },
+        {
+          "from": "host/usr/include/mbedtls/camellia.h",
+          "path": "/usr/include/mbedtls/camellia.h",
+          "mode": "0644"
+        },
+        {
+          "from": "host/usr/include/mbedtls/ccm.h",
+          "path": "/usr/include/mbedtls/ccm.h",
+          "mode": "0644"
+        },
+        {
+          "from": "host/usr/include/mbedtls/chacha20.h",
+          "path": "/usr/include/mbedtls/chacha20.h",
+          "mode": "0644"
+        },
+        {
+          "from": "host/usr/include/mbedtls/chachapoly.h",
+          "path": "/usr/include/mbedtls/chachapoly.h",
+          "mode": "0644"
+        },
+        {
+          "from": "host/usr/include/mbedtls/check_config.h",
+          "path": "/usr/include/mbedtls/check_config.h",
+          "mode": "0644"
+        },
+        {
+          "from": "host/usr/include/mbedtls/cipher.h",
+          "path": "/usr/include/mbedtls/cipher.h",
+          "mode": "0644"
+        },
+        {
+          "from": "host/usr/include/mbedtls/cmac.h",
+          "path": "/usr/include/mbedtls/cmac.h",
+          "mode": "0644"
+        },
+        {
+          "from": "host/usr/include/mbedtls/compat-2.x.h",
+          "path": "/usr/include/mbedtls/compat-2.x.h",
+          "mode": "0644"
+        },
+        {
+          "from": "host/usr/include/mbedtls/config_adjust_legacy_crypto.h",
+          "path": "/usr/include/mbedtls/config_adjust_legacy_crypto.h",
+          "mode": "0644"
+        },
+        {
+          "from": "host/usr/include/mbedtls/config_adjust_legacy_from_psa.h",
+          "path": "/usr/include/mbedtls/config_adjust_legacy_from_psa.h",
+          "mode": "0644"
+        },
+        {
+          "from": "host/usr/include/mbedtls/config_adjust_psa_from_legacy.h",
+          "path": "/usr/include/mbedtls/config_adjust_psa_from_legacy.h",
+          "mode": "0644"
+        },
+        {
+          "from": "host/usr/include/mbedtls/config_adjust_psa_superset_legacy.h",
+          "path": "/usr/include/mbedtls/config_adjust_psa_superset_legacy.h",
+          "mode": "0644"
+        },
+        {
+          "from": "host/usr/include/mbedtls/config_adjust_ssl.h",
+          "path": "/usr/include/mbedtls/config_adjust_ssl.h",
+          "mode": "0644"
+        },
+        {
+          "from": "host/usr/include/mbedtls/config_adjust_x509.h",
+          "path": "/usr/include/mbedtls/config_adjust_x509.h",
+          "mode": "0644"
+        },
+        {
+          "from": "host/usr/include/mbedtls/config_psa.h",
+          "path": "/usr/include/mbedtls/config_psa.h",
+          "mode": "0644"
+        },
+        {
+          "from": "host/usr/include/mbedtls/constant_time.h",
+          "path": "/usr/include/mbedtls/constant_time.h",
+          "mode": "0644"
+        },
+        {
+          "from": "host/usr/include/mbedtls/ctr_drbg.h",
+          "path": "/usr/include/mbedtls/ctr_drbg.h",
+          "mode": "0644"
+        },
+        {
+          "from": "host/usr/include/mbedtls/debug.h",
+          "path": "/usr/include/mbedtls/debug.h",
+          "mode": "0644"
+        },
+        {
+          "from": "host/usr/include/mbedtls/des.h",
+          "path": "/usr/include/mbedtls/des.h",
+          "mode": "0644"
+        },
+        {
+          "from": "host/usr/include/mbedtls/dhm.h",
+          "path": "/usr/include/mbedtls/dhm.h",
+          "mode": "0644"
+        },
+        {
+          "from": "host/usr/include/mbedtls/ecdh.h",
+          "path": "/usr/include/mbedtls/ecdh.h",
+          "mode": "0644"
+        },
+        {
+          "from": "host/usr/include/mbedtls/ecdsa.h",
+          "path": "/usr/include/mbedtls/ecdsa.h",
+          "mode": "0644"
+        },
+        {
+          "from": "host/usr/include/mbedtls/ecjpake.h",
+          "path": "/usr/include/mbedtls/ecjpake.h",
+          "mode": "0644"
+        },
+        {
+          "from": "host/usr/include/mbedtls/ecp.h",
+          "path": "/usr/include/mbedtls/ecp.h",
+          "mode": "0644"
+        },
+        {
+          "from": "host/usr/include/mbedtls/entropy.h",
+          "path": "/usr/include/mbedtls/entropy.h",
+          "mode": "0644"
+        },
+        {
+          "from": "host/usr/include/mbedtls/error.h",
+          "path": "/usr/include/mbedtls/error.h",
+          "mode": "0644"
+        },
+        {
+          "from": "host/usr/include/mbedtls/gcm.h",
+          "path": "/usr/include/mbedtls/gcm.h",
+          "mode": "0644"
+        },
+        {
+          "from": "host/usr/include/mbedtls/hkdf.h",
+          "path": "/usr/include/mbedtls/hkdf.h",
+          "mode": "0644"
+        },
+        {
+          "from": "host/usr/include/mbedtls/hmac_drbg.h",
+          "path": "/usr/include/mbedtls/hmac_drbg.h",
+          "mode": "0644"
+        },
+        {
+          "from": "host/usr/include/mbedtls/lms.h",
+          "path": "/usr/include/mbedtls/lms.h",
+          "mode": "0644"
+        },
+        {
+          "from": "host/usr/include/mbedtls/mbedtls_config.h",
+          "path": "/usr/include/mbedtls/mbedtls_config.h",
+          "mode": "0644"
+        },
+        {
+          "from": "host/usr/include/mbedtls/md.h",
+          "path": "/usr/include/mbedtls/md.h",
+          "mode": "0644"
+        },
+        {
+          "from": "host/usr/include/mbedtls/md5.h",
+          "path": "/usr/include/mbedtls/md5.h",
+          "mode": "0644"
+        },
+        {
+          "from": "host/usr/include/mbedtls/memory_buffer_alloc.h",
+          "path": "/usr/include/mbedtls/memory_buffer_alloc.h",
+          "mode": "0644"
+        },
+        {
+          "from": "host/usr/include/mbedtls/net_sockets.h",
+          "path": "/usr/include/mbedtls/net_sockets.h",
+          "mode": "0644"
+        },
+        {
+          "from": "host/usr/include/mbedtls/nist_kw.h",
+          "path": "/usr/include/mbedtls/nist_kw.h",
+          "mode": "0644"
+        },
+        {
+          "from": "host/usr/include/mbedtls/oid.h",
+          "path": "/usr/include/mbedtls/oid.h",
+          "mode": "0644"
+        },
+        {
+          "from": "host/usr/include/mbedtls/pem.h",
+          "path": "/usr/include/mbedtls/pem.h",
+          "mode": "0644"
+        },
+        {
+          "from": "host/usr/include/mbedtls/pk.h",
+          "path": "/usr/include/mbedtls/pk.h",
+          "mode": "0644"
+        },
+        {
+          "from": "host/usr/include/mbedtls/pkcs12.h",
+          "path": "/usr/include/mbedtls/pkcs12.h",
+          "mode": "0644"
+        },
+        {
+          "from": "host/usr/include/mbedtls/pkcs5.h",
+          "path": "/usr/include/mbedtls/pkcs5.h",
+          "mode": "0644"
+        },
+        {
+          "from": "host/usr/include/mbedtls/pkcs7.h",
+          "path": "/usr/include/mbedtls/pkcs7.h",
+          "mode": "0644"
+        },
+        {
+          "from": "host/usr/include/mbedtls/platform.h",
+          "path": "/usr/include/mbedtls/platform.h",
+          "mode": "0644"
+        },
+        {
+          "from": "host/usr/include/mbedtls/platform_time.h",
+          "path": "/usr/include/mbedtls/platform_time.h",
+          "mode": "0644"
+        },
+        {
+          "from": "host/usr/include/mbedtls/platform_util.h",
+          "path": "/usr/include/mbedtls/platform_util.h",
+          "mode": "0644"
+        },
+        {
+          "from": "host/usr/include/mbedtls/poly1305.h",
+          "path": "/usr/include/mbedtls/poly1305.h",
+          "mode": "0644"
+        },
+        {
+          "from": "host/usr/include/mbedtls/private_access.h",
+          "path": "/usr/include/mbedtls/private_access.h",
+          "mode": "0644"
+        },
+        {
+          "from": "host/usr/include/mbedtls/psa_util.h",
+          "path": "/usr/include/mbedtls/psa_util.h",
+          "mode": "0644"
+        },
+        {
+          "from": "host/usr/include/mbedtls/ripemd160.h",
+          "path": "/usr/include/mbedtls/ripemd160.h",
+          "mode": "0644"
+        },
+        {
+          "from": "host/usr/include/mbedtls/rsa.h",
+          "path": "/usr/include/mbedtls/rsa.h",
+          "mode": "0644"
+        },
+        {
+          "from": "host/usr/include/mbedtls/sha1.h",
+          "path": "/usr/include/mbedtls/sha1.h",
+          "mode": "0644"
+        },
+        {
+          "from": "host/usr/include/mbedtls/sha256.h",
+          "path": "/usr/include/mbedtls/sha256.h",
+          "mode": "0644"
+        },
+        {
+          "from": "host/usr/include/mbedtls/sha3.h",
+          "path": "/usr/include/mbedtls/sha3.h",
+          "mode": "0644"
+        },
+        {
+          "from": "host/usr/include/mbedtls/sha512.h",
+          "path": "/usr/include/mbedtls/sha512.h",
+          "mode": "0644"
+        },
+        {
+          "from": "host/usr/include/mbedtls/ssl.h",
+          "path": "/usr/include/mbedtls/ssl.h",
+          "mode": "0644"
+        },
+        {
+          "from": "host/usr/include/mbedtls/ssl_cache.h",
+          "path": "/usr/include/mbedtls/ssl_cache.h",
+          "mode": "0644"
+        },
+        {
+          "from": "host/usr/include/mbedtls/ssl_ciphersuites.h",
+          "path": "/usr/include/mbedtls/ssl_ciphersuites.h",
+          "mode": "0644"
+        },
+        {
+          "from": "host/usr/include/mbedtls/ssl_cookie.h",
+          "path": "/usr/include/mbedtls/ssl_cookie.h",
+          "mode": "0644"
+        },
+        {
+          "from": "host/usr/include/mbedtls/ssl_ticket.h",
+          "path": "/usr/include/mbedtls/ssl_ticket.h",
+          "mode": "0644"
+        },
+        {
+          "from": "host/usr/include/mbedtls/threading.h",
+          "path": "/usr/include/mbedtls/threading.h",
+          "mode": "0644"
+        },
+        {
+          "from": "host/usr/include/mbedtls/timing.h",
+          "path": "/usr/include/mbedtls/timing.h",
+          "mode": "0644"
+        },
+        {
+          "from": "host/usr/include/mbedtls/version.h",
+          "path": "/usr/include/mbedtls/version.h",
+          "mode": "0644"
+        },
+        {
+          "from": "host/usr/include/mbedtls/x509.h",
+          "path": "/usr/include/mbedtls/x509.h",
+          "mode": "0644"
+        },
+        {
+          "from": "host/usr/include/mbedtls/x509_crl.h",
+          "path": "/usr/include/mbedtls/x509_crl.h",
+          "mode": "0644"
+        },
+        {
+          "from": "host/usr/include/mbedtls/x509_crt.h",
+          "path": "/usr/include/mbedtls/x509_crt.h",
+          "mode": "0644"
+        },
+        {
+          "from": "host/usr/include/mbedtls/x509_csr.h",
+          "path": "/usr/include/mbedtls/x509_csr.h",
+          "mode": "0644"
+        },
+        {
+          "from": "host/usr/include/psa/build_info.h",
+          "path": "/usr/include/psa/build_info.h",
+          "mode": "0644"
+        },
+        {
+          "from": "host/usr/include/psa/crypto.h",
+          "path": "/usr/include/psa/crypto.h",
+          "mode": "0644"
+        },
+        {
+          "from": "host/usr/include/psa/crypto_adjust_auto_enabled.h",
+          "path": "/usr/include/psa/crypto_adjust_auto_enabled.h",
+          "mode": "0644"
+        },
+        {
+          "from": "host/usr/include/psa/crypto_adjust_config_dependencies.h",
+          "path": "/usr/include/psa/crypto_adjust_config_dependencies.h",
+          "mode": "0644"
+        },
+        {
+          "from": "host/usr/include/psa/crypto_adjust_config_key_pair_types.h",
+          "path": "/usr/include/psa/crypto_adjust_config_key_pair_types.h",
+          "mode": "0644"
+        },
+        {
+          "from": "host/usr/include/psa/crypto_adjust_config_synonyms.h",
+          "path": "/usr/include/psa/crypto_adjust_config_synonyms.h",
+          "mode": "0644"
+        },
+        {
+          "from": "host/usr/include/psa/crypto_builtin_composites.h",
+          "path": "/usr/include/psa/crypto_builtin_composites.h",
+          "mode": "0644"
+        },
+        {
+          "from": "host/usr/include/psa/crypto_builtin_key_derivation.h",
+          "path": "/usr/include/psa/crypto_builtin_key_derivation.h",
+          "mode": "0644"
+        },
+        {
+          "from": "host/usr/include/psa/crypto_builtin_primitives.h",
+          "path": "/usr/include/psa/crypto_builtin_primitives.h",
+          "mode": "0644"
+        },
+        {
+          "from": "host/usr/include/psa/crypto_compat.h",
+          "path": "/usr/include/psa/crypto_compat.h",
+          "mode": "0644"
+        },
+        {
+          "from": "host/usr/include/psa/crypto_config.h",
+          "path": "/usr/include/psa/crypto_config.h",
+          "mode": "0644"
+        },
+        {
+          "from": "host/usr/include/psa/crypto_driver_common.h",
+          "path": "/usr/include/psa/crypto_driver_common.h",
+          "mode": "0644"
+        },
+        {
+          "from": "host/usr/include/psa/crypto_driver_contexts_composites.h",
+          "path": "/usr/include/psa/crypto_driver_contexts_composites.h",
+          "mode": "0644"
+        },
+        {
+          "from": "host/usr/include/psa/crypto_driver_contexts_key_derivation.h",
+          "path": "/usr/include/psa/crypto_driver_contexts_key_derivation.h",
+          "mode": "0644"
+        },
+        {
+          "from": "host/usr/include/psa/crypto_driver_contexts_primitives.h",
+          "path": "/usr/include/psa/crypto_driver_contexts_primitives.h",
+          "mode": "0644"
+        },
+        {
+          "from": "host/usr/include/psa/crypto_extra.h",
+          "path": "/usr/include/psa/crypto_extra.h",
+          "mode": "0644"
+        },
+        {
+          "from": "host/usr/include/psa/crypto_legacy.h",
+          "path": "/usr/include/psa/crypto_legacy.h",
+          "mode": "0644"
+        },
+        {
+          "from": "host/usr/include/psa/crypto_platform.h",
+          "path": "/usr/include/psa/crypto_platform.h",
+          "mode": "0644"
+        },
+        {
+          "from": "host/usr/include/psa/crypto_se_driver.h",
+          "path": "/usr/include/psa/crypto_se_driver.h",
+          "mode": "0644"
+        },
+        {
+          "from": "host/usr/include/psa/crypto_sizes.h",
+          "path": "/usr/include/psa/crypto_sizes.h",
+          "mode": "0644"
+        },
+        {
+          "from": "host/usr/include/psa/crypto_struct.h",
+          "path": "/usr/include/psa/crypto_struct.h",
+          "mode": "0644"
+        },
+        {
+          "from": "host/usr/include/psa/crypto_types.h",
+          "path": "/usr/include/psa/crypto_types.h",
+          "mode": "0644"
+        },
+        {
+          "from": "host/usr/include/psa/crypto_values.h",
+          "path": "/usr/include/psa/crypto_values.h",
+          "mode": "0644"
+        },
+        {
+          "from": "host/usr/include/mbedtls/os01_mbedtls_config.h",
+          "path": "/usr/include/mbedtls/os01_mbedtls_config.h",
+          "mode": "0644"
+        },
+        {
+          "from": "host/usr/lib/libmbedtls.a",
+          "path": "/usr/lib/libmbedtls.a",
+          "mode": "0644"
+        }
+      ]
+    }
+  ]
+}

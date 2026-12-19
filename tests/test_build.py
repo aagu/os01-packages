@@ -198,5 +198,181 @@ class BuildFailureTests(unittest.TestCase):
             self.assertFalse((out / "staging").exists())
 
 
+NINE_SOURCES = (
+    "sqlite3",
+    "dte",
+    "mbedtls",
+    "zstd",
+    "lz4",
+    "tinycc",
+    "doomgeneric",
+    "dropbear",
+    "busybox",
+)
+
+
+def fake_ar(*members: tuple[str, bytes]) -> bytes:
+    payload = b"!<arch>\n"
+    for name, data in members:
+        payload += f"{name:<16}{0:<12}{0:<6}{0:<6}{100644:<8}{len(data):<10}".encode("ascii")
+        payload += b"`\n" + data
+        if len(data) & 1:
+            payload += b"\n"
+    return payload
+
+
+class RecipeCoverageTests(unittest.TestCase):
+    def test_all_nine_sources_resolve_to_buildable_recipes(self) -> None:
+        if str(ROOT) not in sys.path:
+            sys.path.insert(0, str(ROOT))
+        import build as build_mod  # noqa: E402
+
+        for name in NINE_SOURCES:
+            with self.subTest(package=name):
+                package_dir, recipe, source = build_mod.load_recipe(ROOT / "packages", name)
+                self.assertEqual(recipe["name"], name)
+                self.assertTrue((package_dir / "build.mk").is_file())
+                self.assertTrue(recipe["outputs"])
+                self.assertIsInstance(source.get("source"), dict)
+
+    def test_host_and_target_outputs_are_not_interchangeable(self) -> None:
+        if str(ROOT) not in sys.path:
+            sys.path.insert(0, str(ROOT))
+        import build as build_mod  # noqa: E402
+
+        target_elf = fake_elf(183)
+        host_elf = fake_elf(62)
+        target_archive = fake_ar(("obj.o", target_elf))
+        host_archive = fake_ar(("obj.o", host_elf))
+        # Target objects accept only target ELF members; host objects only host ELF.
+        build_mod.validate_output_data(
+            target_elf, domain="target", target_machine=183, host_machine=62, what="tbl"
+        )
+        build_mod.validate_output_data(
+            target_archive, domain="target", target_machine=183, host_machine=62, what="tlib"
+        )
+        build_mod.validate_output_data(
+            host_elf, domain="host", target_machine=183, host_machine=62, what="hbl"
+        )
+        build_mod.validate_output_data(
+            host_archive, domain="host", target_machine=183, host_machine=62, what="hlib"
+        )
+        with self.assertRaisesRegex(build_mod.BuildError, "wrong architecture output"):
+            build_mod.validate_output_data(
+                host_elf, domain="target", target_machine=183, host_machine=62, what="tbl"
+            )
+        with self.assertRaisesRegex(build_mod.BuildError, "wrong architecture"):
+            build_mod.validate_output_data(
+                host_archive, domain="target", target_machine=183, host_machine=62, what="tlib"
+            )
+        with self.assertRaisesRegex(build_mod.BuildError, "wrong architecture"):
+            build_mod.validate_output_data(
+                target_elf, domain="host", target_machine=183, host_machine=62, what="hbl"
+            )
+        with self.assertRaisesRegex(build_mod.BuildError, "wrong architecture"):
+            build_mod.validate_output_data(
+                target_archive, domain="host", target_machine=183, host_machine=62, what="hlib"
+            )
+
+    def test_domain_swapped_output_build_is_rejected(self) -> None:
+        if str(ROOT) not in sys.path:
+            sys.path.insert(0, str(ROOT))
+        import build as build_mod  # noqa: E402
+
+        host_machine = build_mod._host_machine()
+        if host_machine == 62:
+            target, abi, target_machine = "aarch64-none-elf", "aarch64-aapcs", 183
+        else:
+            target, abi, target_machine = "x86_64-unknown-none", "x86_64-sysv", 62
+        for domain, payload_machine in (
+            ("target", host_machine),
+            ("host", target_machine),
+        ):
+            with self.subTest(domain=domain):
+                with tempfile.TemporaryDirectory() as td:
+                    tmp = Path(td)
+                    sdk_json = make_sdk(
+                        tmp, target=target, abi=abi, machine=target_machine
+                    )
+                    packages = tmp / "packages"
+                    pkg = packages / f"swap-{domain}"
+                    pkg.mkdir(parents=True)
+                    sources = tmp / "sources"
+                    sources.mkdir(parents=True)
+                    write_tar(
+                        sources / "payload.tar",
+                        {"payload.elf": fake_elf(payload_machine)},
+                    )
+                    archive_sha = sha((sources / "payload.tar").read_bytes())
+                    (pkg / "build.mk").write_text(
+                        "payload:\n"
+                        "\tmkdir -p $(OUT_DIR)\n"
+                        "\tcp $(SRC_DIR)/payload.elf $(OUT_DIR)/payload.elf\n"
+                    )
+                    (pkg / "source.json").write_text(
+                        json.dumps(
+                            {
+                                "name": f"swap-{domain}",
+                                "os01_path": "thirdpart/swap",
+                                "source": {
+                                    "kind": "archive",
+                                    "url": "https://example.invalid/payload.tar",
+                                    "sha256": archive_sha,
+                                },
+                            }
+                        )
+                        + "\n"
+                    )
+                    (pkg / "recipe.json").write_text(
+                        json.dumps(
+                            {
+                                "name": f"swap-{domain}",
+                                "version": "1.0.0",
+                                "revision": 1,
+                                "source_sha256": archive_sha,
+                                "sources": ["source.json", "recipe.json", "build.mk"],
+                                "outputs": [
+                                    {
+                                        "name": "payload",
+                                        "domain": domain,
+                                        "files": [
+                                            {
+                                                "from": "payload.elf",
+                                                "path": "/usr/lib/libpayload.a",
+                                                "mode": "0644",
+                                            }
+                                        ],
+                                    }
+                                ],
+                            }
+                        )
+                        + "\n"
+                    )
+                    out = tmp / "out" / domain
+                    proc = self._run(
+                        "--sdk", str(sdk_json),
+                        "--package", f"swap-{domain}",
+                        "--packages-root", str(packages),
+                        "--sources-dir", str(sources),
+                        "--output-dir", str(out),
+                        "--host-cc", "cc",
+                        "--host-ar", "ar",
+                    )
+                    self.assertNotEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+                    self.assertIn(
+                        "wrong architecture", (proc.stderr + proc.stdout).lower()
+                    )
+                    self.assertFalse((out / "candidate.json").exists())
+
+    def _run(self, *args: str) -> subprocess.CompletedProcess:
+        return subprocess.run(
+            [sys.executable, str(BUILD), *args],
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+            timeout=120,
+        )
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

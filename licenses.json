@@ -1,4 +1,11 @@
 {
   "sqlite3": "Public-Domain",
-  "dte": "GPL-2.0-or-later"
+  "dte": "GPL-2.0-or-later",
+  "mbedtls": "GPL-2.0-or-later",
+  "zstd": "BSD-3-Clause",
+  "lz4": "BSD-2-Clause",
+  "tinycc": "LGPL-2.1-or-later",
+  "doomgeneric": "GPL-2.0-only",
+  "dropbear": "MIT",
+  "busybox": "GPL-2.0-only"
 }
