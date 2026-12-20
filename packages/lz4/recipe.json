@@ -1,0 +1,96 @@
+{
+  "name": "lz4",
+  "version": "1.10.0",
+  "revision": 1,
+  "sources": [
+    "source.json",
+    "recipe.json",
+    "build.mk",
+    "export.py",
+    "config/"
+  ],
+  "patches": [],
+  "build_requires": [
+    "host:clang",
+    "target:libc-dev"
+  ],
+  "outputs": [
+    {
+      "name": "lz4-dev",
+      "target": "lz4-dev",
+      "domain": "target",
+      "requires": [
+        "libc-dev"
+      ],
+      "files": [
+        {
+          "from": "target/usr/lib/liblz4.a",
+          "path": "/usr/lib/liblz4.a",
+          "mode": "0644"
+        },
+        {
+          "from": "target/usr/include/lz4.h",
+          "path": "/usr/include/lz4.h",
+          "mode": "0644"
+        },
+        {
+          "from": "target/usr/include/lz4hc.h",
+          "path": "/usr/include/lz4hc.h",
+          "mode": "0644"
+        },
+        {
+          "from": "target/usr/include/lz4frame.h",
+          "path": "/usr/include/lz4frame.h",
+          "mode": "0644"
+        },
+        {
+          "from": "target/usr/include/lz4frame_static.h",
+          "path": "/usr/include/lz4frame_static.h",
+          "mode": "0644"
+        },
+        {
+          "from": "target/usr/include/lz4/lz4.c",
+          "path": "/usr/include/lz4/lz4.c",
+          "mode": "0644"
+        }
+      ]
+    },
+    {
+      "name": "lz4-host",
+      "target": "lz4-host",
+      "domain": "host",
+      "files": [
+        {
+          "from": "host/usr/lib/liblz4.a",
+          "path": "/usr/lib/liblz4.a",
+          "mode": "0644"
+        },
+        {
+          "from": "host/usr/include/lz4.h",
+          "path": "/usr/include/lz4.h",
+          "mode": "0644"
+        },
+        {
+          "from": "host/usr/include/lz4hc.h",
+          "path": "/usr/include/lz4hc.h",
+          "mode": "0644"
+        },
+        {
+          "from": "host/usr/include/lz4frame.h",
+          "path": "/usr/include/lz4frame.h",
+          "mode": "0644"
+        },
+        {
+          "from": "host/usr/include/lz4frame_static.h",
+          "path": "/usr/include/lz4frame_static.h",
+          "mode": "0644"
+        },
+        {
+          "from": "host/usr/include/lz4/lz4.c",
+          "path": "/usr/include/lz4/lz4.c",
+          "mode": "0644"
+        }
+      ]
+    }
+  ]
+}

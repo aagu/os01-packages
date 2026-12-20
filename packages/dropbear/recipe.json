@@ -1,0 +1,45 @@
+{
+  "name": "dropbear",
+  "version": "2026.94.0",
+  "revision": 1,
+  "license": "MIT",
+  "sources": [
+    "source.json",
+    "recipe.json",
+    "build.mk",
+    "export.py",
+    "config/",
+    "patches/"
+  ],
+  "patches": [
+    {
+      "file": "patches/0001-os01-hostkey-no-hardlink.patch",
+      "sha256": "d3aa378d679ab0f61486997b81ca0aebd3303b854a62f0ef3366e6d62a69355b"
+    }
+  ],
+  "build_requires": [
+    "host:clang",
+    "target:libc-dev"
+  ],
+  "outputs": [
+    {
+      "name": "dropbear",
+      "target": "dropbear.elf",
+      "requires": [
+        "libc-dev"
+      ],
+      "files": [
+        {
+          "from": "dropbear.elf",
+          "path": "/bin/dropbear",
+          "mode": "0755"
+        },
+        {
+          "from": "LICENSE",
+          "path": "/usr/share/licenses/dropbear/LICENSE",
+          "mode": "0644"
+        }
+      ]
+    }
+  ]
+}

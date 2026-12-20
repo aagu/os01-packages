@@ -1,0 +1,66 @@
+{
+  "name": "zstd",
+  "version": "1.5.7",
+  "revision": 1,
+  "sources": [
+    "source.json",
+    "recipe.json",
+    "build.mk",
+    "export.py",
+    "config/"
+  ],
+  "patches": [],
+  "build_requires": [
+    "host:clang",
+    "target:libc-dev"
+  ],
+  "outputs": [
+    {
+      "name": "zstd-dev",
+      "target": "zstd-dev",
+      "domain": "target",
+      "requires": [
+        "libc-dev"
+      ],
+      "files": [
+        {
+          "from": "target/usr/lib/libzstd.a",
+          "path": "/usr/lib/libzstd.a",
+          "mode": "0644"
+        },
+        {
+          "from": "target/usr/include/zstd.h",
+          "path": "/usr/include/zstd.h",
+          "mode": "0644"
+        },
+        {
+          "from": "target/usr/include/zstd_errors.h",
+          "path": "/usr/include/zstd_errors.h",
+          "mode": "0644"
+        }
+      ]
+    },
+    {
+      "name": "zstd-host",
+      "target": "zstd-host",
+      "domain": "host",
+      "files": [
+        {
+          "from": "host/usr/lib/libzstd.a",
+          "path": "/usr/lib/libzstd.a",
+          "mode": "0644"
+        },
+        {
+          "from": "host/usr/include/zstd.h",
+          "path": "/usr/include/zstd.h",
+          "mode": "0644"
+        },
+        {
+          "from": "host/usr/include/zstd_errors.h",
+          "path": "/usr/include/zstd_errors.h",
+          "mode": "0644"
+        }
+      ]
+    }
+  ]
+}

@@ -24,7 +24,10 @@ def check(path, checkout):
     def git(*args):
         return subprocess.check_output(["git", "-C", checkout, *args], text=True).strip()
 
-    if checkout:
+    # External recipes are authoritative; only legacy packages are compared
+    # against the old OS01 submodule/manifest paths.
+    legacy = not (path.parent / "recipe.json").exists()
+    if checkout and legacy:
         if key == "commit":
             url = git("config", "--blob", "HEAD:.gitmodules", "--get", f"submodule.{dest}.url")
             pin = git("rev-parse", f"HEAD:{dest}")
@@ -36,7 +39,7 @@ def check(path, checkout):
                 raise ValueError(f"{name}: source path differs from OS01 HEAD")
         if (url, pin) != (src["url"], src[key]):
             raise ValueError(f"{name}: source differs from OS01 HEAD")
-    print(name, src[key])
+    print(name, src[key], "legacy" if legacy else "external")
 
 
 if __name__ == "__main__":
