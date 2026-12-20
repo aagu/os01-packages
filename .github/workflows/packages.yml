@@ -65,6 +65,9 @@ jobs:
       image: ghcr.io/aagu/os01-ci:latest
     environment: package-candidates
     timeout-minutes: 120
+    defaults:
+      run:
+        shell: bash
     steps:
       - name: Checkout
         uses: actions/checkout@v4
