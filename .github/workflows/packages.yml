@@ -52,6 +52,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+      - name: Mark workspace as git-safe
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
       - name: Validate source pins and recipes
         run: python3 check.py
       - name: Run tests (includes isolated build smoke, no release credentials)
@@ -71,6 +73,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+      - name: Mark workspace as git-safe
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
       - name: Fetch SDK bundle
         env:
           SDK_URL: ${{ inputs.sdk_url }}
