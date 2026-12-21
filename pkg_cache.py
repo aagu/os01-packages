@@ -1,0 +1,595 @@
+#!/usr/bin/env python3
+"""Per-package content-addressed GCS cache for OS01 external packages.
+
+Layout under ``gs://<bucket>/pkg-cache/``:
+  pkg-cache/objects/sha256/<output_digest>
+      Immutable deterministic USTAR archive for one package output (exact same
+      byte format stored in OS01's local ``~/.cache/os01/objects/sha256/``).
+  pkg-cache/by-key/<profile>/<package>/<input_key>.json
+      Immutable per-package build record keyed ONLY by this package's own
+      inputs (recipe_digest, source_digest, sdk_sha256, target, abi, platform)
+      — independent of the repository-wide recipes_commit so unchanged packages
+      are never rebuilt or retired.
+  pkg-cache/latest/<profile>.json
+      Lightweight mutable pointer mapping each package to its latest verified
+      by-key record and output digests (consumed by ``make pkg-lock-sync``).
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import io
+import json
+import os
+import sys
+import tarfile
+import urllib.error
+import urllib.parse
+import urllib.request
+from pathlib import Path
+from typing import Any
+
+ROOT = Path(__file__).resolve().parent
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+import export as export_mod  # noqa: E402
+
+
+class PkgCacheError(RuntimeError):
+    pass
+
+
+PROFILE_PLATFORMS = {
+    "x86_64-clang": "x86_64-uefi",
+    "aarch64-clang": "qemu-virt",
+}
+
+
+def _sha256_bytes(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+def _canonical_json(obj: Any) -> bytes:
+    return json.dumps(obj, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+
+
+def _source_digest(package_dir: Path) -> str:
+    src_path = package_dir / "source.json"
+    if not src_path.is_file():
+        raise PkgCacheError(f"missing source.json: {src_path}")
+    return _sha256_bytes(src_path.read_bytes())
+
+
+def compute_input_key(
+    *,
+    package: str,
+    recipe_digest: str,
+    source_digest: str,
+    sdk_sha256: str,
+    target: str,
+    abi: str,
+    platform: str,
+) -> str:
+    payload = {
+        "format": 1,
+        "package": package,
+        "recipe_digest": recipe_digest,
+        "source_digest": source_digest,
+        "sdk_sha256": sdk_sha256,
+        "target": target,
+        "abi": abi,
+        "platform": platform,
+    }
+    return _sha256_bytes(_canonical_json(payload))
+
+
+def compute_package_input(
+    *,
+    packages_root: Path,
+    package: str,
+    sdk: dict[str, Any],
+    platform: str,
+) -> dict[str, str]:
+    pkg_dir = (packages_root / package).resolve()
+    if not pkg_dir.is_dir():
+        raise PkgCacheError(f"package directory not found: {pkg_dir}")
+    recipe_digest = export_mod.export_digest(pkg_dir)
+    source_digest = _source_digest(pkg_dir)
+    input_key = compute_input_key(
+        package=package,
+        recipe_digest=recipe_digest,
+        source_digest=source_digest,
+        sdk_sha256=sdk["archive_sha256"],
+        target=sdk["target"],
+        abi=sdk["abi"],
+        platform=platform,
+    )
+    return {
+        "package": package,
+        "profile": sdk["profile"],
+        "target": sdk["target"],
+        "abi": sdk["abi"],
+        "platform": platform,
+        "sdk_sha256": sdk["archive_sha256"],
+        "recipe_digest": recipe_digest,
+        "source_digest": source_digest,
+        "input_key": input_key,
+    }
+
+
+def build_output_tar(staging_root: Path, output_name: str, files: list[dict[str, Any]]) -> bytes:
+    """Build deterministic USTAR bytes matching build.py & OS01 materialize.py."""
+    entries: list[tuple[str, bytes, int]] = []
+    for spec in files:
+        stage = spec.get("stage")
+        if not isinstance(stage, str):
+            raise PkgCacheError(f"output {output_name} file missing stage path")
+        src = staging_root / stage
+        if not src.is_file():
+            raise PkgCacheError(f"staged file missing: {src}")
+        data = src.read_bytes()
+        expected = spec.get("sha256")
+        if not isinstance(expected, str) or _sha256_bytes(data) != expected:
+            raise PkgCacheError(f"staged file digest mismatch for {stage}")
+        mode = int(spec.get("mode", "0644"), 8)
+        dest = spec.get("path")
+        if not isinstance(dest, str) or not dest.startswith("/") or ".." in Path(dest).parts:
+            raise PkgCacheError(f"invalid destination path {dest!r} in {output_name}")
+        entries.append((dest.lstrip("/"), data, mode))
+
+    buf = io.BytesIO()
+    with tarfile.open(fileobj=buf, mode="w", format=tarfile.USTAR_FORMAT) as tf:
+        for name, data, mode in sorted(entries, key=lambda item: item[0]):
+            info = tarfile.TarInfo(name=name)
+            info.size = len(data)
+            info.mtime = 0
+            info.mode = mode
+            info.uid = 0
+            info.gid = 0
+            info.uname = ""
+            info.gname = ""
+            tf.addfile(info, io.BytesIO(data))
+    return buf.getvalue()
+
+
+def _http_request(
+    url: str,
+    *,
+    method: str = "GET",
+    token: str | None = None,
+    data: bytes | None = None,
+    content_type: str | None = None,
+    timeout: int = 120,
+) -> tuple[int, bytes]:
+    headers: dict[str, str] = {}
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
+    if content_type:
+        headers["Content-Type"] = content_type
+    req = urllib.request.Request(url, data=data, headers=headers, method=method)
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            return resp.status, resp.read()
+    except urllib.error.HTTPError as exc:
+        return exc.code, exc.read()
+    except urllib.error.URLError as exc:
+        raise PkgCacheError(f"HTTP {method} {url} failed: {exc}") from exc
+
+
+def _public_object_url(base_url: str, object_name: str) -> str:
+    return f"{base_url.rstrip('/')}/{object_name.lstrip('/')}"
+
+
+def check_cache_hit(
+    *,
+    packages_root: Path,
+    package: str,
+    sdk: dict[str, Any],
+    platform: str,
+    base_url: str,
+    prefix: str = "pkg-cache",
+) -> tuple[bool, dict[str, Any]]:
+    """Return (hit, record_or_info). Verifies by-key record and every output object."""
+    info = compute_package_input(
+        packages_root=packages_root,
+        package=package,
+        sdk=sdk,
+        platform=platform,
+    )
+    clean = prefix.strip("/")
+    key_obj = f"{clean}/by-key/{info['profile']}/{package}/{info['input_key']}.json"
+    status, body = _http_request(_public_object_url(base_url, key_obj), method="GET")
+    if status != 200:
+        return False, {"status": "miss", "reason": f"by-key HTTP {status}", **info}
+
+    try:
+        record = json.loads(body.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        return False, {"status": "miss", "reason": f"corrupt by-key json: {exc}", **info}
+
+    if (
+        record.get("format") != 1
+        or record.get("input_key") != info["input_key"]
+        or record.get("sdk_sha256") != info["sdk_sha256"]
+        or record.get("recipe_digest") != info["recipe_digest"]
+        or record.get("source_digest") != info["source_digest"]
+    ):
+        return False, {"status": "miss", "reason": "by-key metadata mismatch", **info}
+
+    outputs = record.get("outputs") or {}
+    if not outputs:
+        return False, {"status": "miss", "reason": "empty outputs in by-key record", **info}
+
+    for out_name, out_meta in outputs.items():
+        digest = out_meta.get("digest")
+        if not isinstance(digest, str) or len(digest) != 64:
+            return False, {"status": "miss", "reason": f"invalid digest for {out_name}", **info}
+        obj_url = _public_object_url(base_url, f"{clean}/objects/sha256/{digest}")
+        head_status, _ = _http_request(obj_url, method="HEAD")
+        if head_status != 200:
+            return False, {
+                "status": "miss",
+                "reason": f"missing object {digest} for {out_name} (HTTP {head_status})",
+                **info,
+            }
+
+    return True, {"status": "hit", "record": record, **info}
+
+
+def upload_immutable(
+    *,
+    api_root: str,
+    bucket: str,
+    object_name: str,
+    data: bytes,
+    content_type: str,
+    token: str,
+) -> str:
+    bucket_q = urllib.parse.quote(bucket, safe="")
+    query = urllib.parse.urlencode(
+        {"uploadType": "media", "name": object_name, "ifGenerationMatch": "0"}
+    )
+    url = f"{api_root.rstrip('/')}/upload/storage/v1/b/{bucket_q}/o?{query}"
+    status, body = _http_request(
+        url, method="POST", token=token, data=data, content_type=content_type
+    )
+    if status in (200, 201):
+        return "uploaded"
+    if status != 412:
+        raise PkgCacheError(
+            f"GCS upload failed for gs://{bucket}/{object_name} (HTTP {status}): "
+            f"{body.decode('utf-8', errors='replace')[:400]}"
+        )
+    obj_q = urllib.parse.quote(object_name, safe="")
+    dl_url = f"{api_root.rstrip('/')}/storage/v1/b/{bucket_q}/o/{obj_q}?alt=media"
+    dl_status, existing = _http_request(dl_url, method="GET", token=token)
+    if dl_status != 200:
+        raise PkgCacheError(f"failed to verify existing gs://{bucket}/{object_name} (HTTP {dl_status})")
+    if _sha256_bytes(existing) != _sha256_bytes(data):
+        raise PkgCacheError(
+            f"immutable conflict on gs://{bucket}/{object_name}: "
+            f"existing {_sha256_bytes(existing)} != local {_sha256_bytes(data)}"
+        )
+    return "exists-verified"
+
+
+def upload_mutable(
+    *,
+    api_root: str,
+    bucket: str,
+    object_name: str,
+    data: bytes,
+    content_type: str,
+    token: str,
+) -> str:
+    """Optimistically replace a mutable pointer (e.g. pkg-cache/latest/<profile>.json)."""
+    bucket_q = urllib.parse.quote(bucket, safe="")
+    obj_q = urllib.parse.quote(object_name, safe="")
+    meta_url = f"{api_root.rstrip('/')}/storage/v1/b/{bucket_q}/o/{obj_q}"
+    status, body = _http_request(meta_url, method="GET", token=token)
+    if status == 200:
+        gen = str(json.loads(body.decode("utf-8"))["generation"])
+    elif status == 404:
+        gen = "0"
+    else:
+        raise PkgCacheError(f"failed to read generation for {object_name} (HTTP {status})")
+
+    query = urllib.parse.urlencode(
+        {"uploadType": "media", "name": object_name, "ifGenerationMatch": gen}
+    )
+    up_url = f"{api_root.rstrip('/')}/upload/storage/v1/b/{bucket_q}/o?{query}"
+    up_status, up_body = _http_request(
+        up_url, method="POST", token=token, data=data, content_type=content_type
+    )
+    if up_status not in (200, 201):
+        raise PkgCacheError(
+            f"GCS pointer update failed for gs://{bucket}/{object_name} (HTTP {up_status}): "
+            f"{up_body.decode('utf-8', errors='replace')[:400]}"
+        )
+    return "updated"
+
+
+def _load_license(package: str, packages_root: Path) -> str:
+    recipe_path = packages_root / package / "recipe.json"
+    if recipe_path.is_file():
+        recipe = json.loads(recipe_path.read_text(encoding="utf-8"))
+        if isinstance(recipe.get("license"), str) and recipe["license"]:
+            return recipe["license"]
+    licenses_path = packages_root.parent / "licenses.json"
+    if licenses_path.is_file():
+        lmap = json.loads(licenses_path.read_text(encoding="utf-8"))
+        pkgs = lmap.get("packages") if isinstance(lmap.get("packages"), dict) else lmap
+        if isinstance(pkgs, dict) and isinstance(pkgs.get(package), str):
+            return pkgs[package]
+    return "UNKNOWN"
+
+
+def publish_package(
+    *,
+    candidate_dir: Path,
+    packages_root: Path,
+    platform: str,
+    bucket: str,
+    prefix: str = "pkg-cache",
+    api_root: str = "https://storage.googleapis.com",
+    token: str | None = None,
+    dry_run: bool = False,
+) -> dict[str, Any]:
+    cand_json_path = candidate_dir / "candidate.json"
+    if not cand_json_path.is_file():
+        raise PkgCacheError(f"candidate.json not found in {candidate_dir}")
+    cand = json.loads(cand_json_path.read_text(encoding="utf-8"))
+    package = cand["name"]
+    sdk = cand["sdk"]
+    staging = candidate_dir / "staging"
+    src_digest = _source_digest(packages_root / package)
+    input_key = compute_input_key(
+        package=package,
+        recipe_digest=cand["recipe_digest"],
+        source_digest=src_digest,
+        sdk_sha256=sdk["archive_sha256"],
+        target=sdk["target"],
+        abi=sdk["abi"],
+        platform=platform,
+    )
+
+    clean = prefix.strip("/")
+    auth_token = ""
+    if not dry_run:
+        auth_token = token or os.environ.get("GCS_ACCESS_TOKEN") or ""
+        if not auth_token:
+            raise PkgCacheError("GCS_ACCESS_TOKEN is required when --dry-run is not set")
+
+    outputs_meta: dict[str, Any] = {}
+    uploaded: dict[str, str] = {}
+    for out_name, out_spec in sorted((cand.get("outputs") or {}).items()):
+        tar_bytes = build_output_tar(staging, out_name, out_spec.get("files") or [])
+        digest = _sha256_bytes(tar_bytes)
+        if digest != out_spec.get("digest"):
+            raise PkgCacheError(
+                f"output {out_name} tar digest {digest} != candidate.json {out_spec.get('digest')}"
+            )
+        obj_name = f"{clean}/objects/sha256/{digest}"
+        if dry_run:
+            uploaded[obj_name] = "dry-run"
+        else:
+            uploaded[obj_name] = upload_immutable(
+                api_root=api_root,
+                bucket=bucket,
+                object_name=obj_name,
+                data=tar_bytes,
+                content_type="application/x-tar",
+                token=auth_token,
+            )
+        outputs_meta[out_name] = {
+            "digest": digest,
+            "size": len(tar_bytes),
+            "domain": out_spec.get("domain", "target"),
+            "requires": list(out_spec.get("requires", [])),
+        }
+
+    record = {
+        "format": 1,
+        "package": package,
+        "profile": sdk["profile"],
+        "target": sdk["target"],
+        "arch": cand["arch"],
+        "platform": platform,
+        "abi": sdk["abi"],
+        "sdk_sha256": sdk["archive_sha256"],
+        "version": cand["version"],
+        "revision": cand["revision"],
+        "license": _load_license(package, packages_root),
+        "recipe_commit": cand["recipe_commit"],
+        "recipe_digest": cand["recipe_digest"],
+        "source_digest": src_digest,
+        "input_key": input_key,
+        "outputs": outputs_meta,
+    }
+    record_bytes = (json.dumps(record, indent=2, sort_keys=True) + "\n").encode("utf-8")
+    key_obj = f"{clean}/by-key/{sdk['profile']}/{package}/{input_key}.json"
+    if dry_run:
+        uploaded[key_obj] = "dry-run"
+    else:
+        uploaded[key_obj] = upload_immutable(
+            api_root=api_root,
+            bucket=bucket,
+            object_name=key_obj,
+            data=record_bytes,
+            content_type="application/json",
+            token=auth_token,
+        )
+
+    return {"record": record, "objects": uploaded}
+
+
+def update_latest_pointer(
+    *,
+    packages_root: Path,
+    sdk: dict[str, Any],
+    platform: str,
+    bucket: str,
+    base_url: str,
+    prefix: str = "pkg-cache",
+    api_root: str = "https://storage.googleapis.com",
+    token: str | None = None,
+    packages: list[str] | None = None,
+    dry_run: bool = False,
+) -> dict[str, Any]:
+    """Assemble pkg-cache/latest/<profile>.json from all packages' verified by-key records."""
+    pkg_names = (
+        sorted(packages)
+        if packages
+        else sorted(p.parent.name for p in packages_root.glob("*/recipe.json"))
+    )
+    resolved_pkgs: dict[str, Any] = {}
+    for name in pkg_names:
+        hit, info = check_cache_hit(
+            packages_root=packages_root,
+            package=name,
+            sdk=sdk,
+            platform=platform,
+            base_url=base_url,
+            prefix=prefix,
+        )
+        if not hit:
+            raise PkgCacheError(
+                f"cannot update latest pointer: package {name!r} missing from pkg-cache ({info.get('reason')})"
+            )
+        resolved_pkgs[name] = info["record"]
+
+    latest = {
+        "format": 1,
+        "profile": sdk["profile"],
+        "target": sdk["target"],
+        "abi": sdk["abi"],
+        "platform": platform,
+        "sdk_sha256": sdk["archive_sha256"],
+        "packages": resolved_pkgs,
+    }
+    clean = prefix.strip("/")
+    obj_name = f"{clean}/latest/{sdk['profile']}.json"
+    payload = (json.dumps(latest, indent=2, sort_keys=True) + "\n").encode("utf-8")
+    if dry_run:
+        status = "dry-run"
+    else:
+        auth_token = token or os.environ.get("GCS_ACCESS_TOKEN") or ""
+        if not auth_token:
+            raise PkgCacheError("GCS_ACCESS_TOKEN is required when --dry-run is not set")
+        status = upload_mutable(
+            api_root=api_root,
+            bucket=bucket,
+            object_name=obj_name,
+            data=payload,
+            content_type="application/json",
+            token=auth_token,
+        )
+    return {"object": obj_name, "status": status, "packages": sorted(resolved_pkgs.keys())}
+
+
+def _load_sdk_json(path: Path) -> dict[str, Any]:
+    sdk = json.loads(path.read_text(encoding="utf-8"))
+    for key in ("profile", "target", "abi", "archive_sha256"):
+        if not isinstance(sdk.get(key), str) or not sdk[key]:
+            raise PkgCacheError(f"sdk.json missing {key}")
+    return sdk
+
+
+def _resolve_platform(profile: str, platform_arg: str | None) -> str:
+    if platform_arg:
+        return platform_arg
+    if profile in PROFILE_PLATFORMS:
+        return PROFILE_PLATFORMS[profile]
+    raise PkgCacheError(f"cannot infer platform for profile {profile!r}; pass --platform")
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="Per-package content-addressed GCS cache for os01-packages")
+    sub = parser.add_subparsers(dest="cmd", required=True)
+
+    chk = sub.add_parser("check-hit", help="Check whether a package build already exists in GCS pkg-cache")
+    chk.add_argument("--sdk", required=True, type=Path)
+    chk.add_argument("--package", required=True)
+    chk.add_argument("--packages-root", type=Path, default=ROOT / "packages")
+    chk.add_argument("--platform", default=None)
+    chk.add_argument("--base-url", default="https://storage.googleapis.com/craton-repo")
+    chk.add_argument("--prefix", default="pkg-cache")
+
+    pub = sub.add_parser("publish-package", help="Upload one built package's output tars and by-key record")
+    pub.add_argument("--candidate-dir", required=True, type=Path)
+    pub.add_argument("--packages-root", type=Path, default=ROOT / "packages")
+    pub.add_argument("--platform", default=None)
+    pub.add_argument("--bucket", default=os.environ.get("GCS_BUCKET", "craton-repo"))
+    pub.add_argument("--prefix", default="pkg-cache")
+    pub.add_argument("--api-root", default="https://storage.googleapis.com")
+    pub.add_argument("--dry-run", action="store_true")
+
+    upd = sub.add_parser("update-latest", help="Update pkg-cache/latest/<profile>.json pointer")
+    upd.add_argument("--sdk", required=True, type=Path)
+    upd.add_argument("--packages-root", type=Path, default=ROOT / "packages")
+    upd.add_argument("--platform", default=None)
+    upd.add_argument("--bucket", default=os.environ.get("GCS_BUCKET", "craton-repo"))
+    upd.add_argument("--base-url", default=None)
+    upd.add_argument("--prefix", default="pkg-cache")
+    upd.add_argument("--api-root", default="https://storage.googleapis.com")
+    upd.add_argument("--packages", nargs="*", default=None)
+    upd.add_argument("--dry-run", action="store_true")
+
+    args = parser.parse_args(argv)
+    try:
+        if args.cmd == "check-hit":
+            sdk = _load_sdk_json(args.sdk)
+            plat = _resolve_platform(sdk["profile"], args.platform)
+            hit, info = check_cache_hit(
+                packages_root=args.packages_root,
+                package=args.package,
+                sdk=sdk,
+                platform=plat,
+                base_url=args.base_url,
+                prefix=args.prefix,
+            )
+            print(json.dumps(info, indent=2, sort_keys=True))
+            return 0 if hit else 2
+
+        if args.cmd == "publish-package":
+            cand = json.loads((args.candidate_dir / "candidate.json").read_text(encoding="utf-8"))
+            plat = _resolve_platform(cand["sdk"]["profile"], args.platform)
+            res = publish_package(
+                candidate_dir=args.candidate_dir,
+                packages_root=args.packages_root,
+                platform=plat,
+                bucket=args.bucket,
+                prefix=args.prefix,
+                api_root=args.api_root,
+                dry_run=args.dry_run,
+            )
+            print(json.dumps(res, indent=2, sort_keys=True))
+            return 0
+
+        if args.cmd == "update-latest":
+            sdk = _load_sdk_json(args.sdk)
+            plat = _resolve_platform(sdk["profile"], args.platform)
+            base_url = args.base_url or f"https://storage.googleapis.com/{args.bucket}"
+            res = update_latest_pointer(
+                packages_root=args.packages_root,
+                sdk=sdk,
+                platform=plat,
+                bucket=args.bucket,
+                base_url=base_url,
+                prefix=args.prefix,
+                api_root=args.api_root,
+                packages=args.packages,
+                dry_run=args.dry_run,
+            )
+            print(json.dumps(res, indent=2, sort_keys=True))
+            return 0
+    except PkgCacheError as exc:
+        print(f"pkg_cache: error: {exc}", file=sys.stderr)
+        return 1
+    return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
