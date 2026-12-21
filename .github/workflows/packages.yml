@@ -6,47 +6,27 @@ on:
     branches: [main]
   workflow_dispatch:
     inputs:
-      sdk_url:
-        description: 'URL of the verified OS01 SDK bundle zip (sdk.json + archive)'
-        required: true
-        type: string
-      sdk_bundle_sha256:
-        description: 'Expected SHA-256 of the downloaded SDK bundle zip (64 lowercase hex)'
-        required: true
-        type: string
-      sdk_sha256:
-        description: 'Optional expected sdk.json archive_sha256 cross-check (64 lowercase hex)'
-        required: false
-        type: string
-        default: ''
       profile:
-        description: 'Target profile name'
-        required: true
-        type: string
-      target:
-        description: 'Target triple'
-        required: true
+        description: 'Target profile to build (all = both x86_64-clang and aarch64-clang)'
+        required: false
         type: choice
-        options: [x86_64-unknown-none, aarch64-none-elf]
-        default: x86_64-unknown-none
-      platform:
-        description: 'OS01 platform name'
-        required: true
-        type: string
-      abi:
-        description: 'Target ABI'
-        required: true
-        type: string
+        options: [all, x86_64-clang, aarch64-clang]
+        default: all
       packages:
-        description: 'Space separated recipes to build (empty = all recipes)'
+        description: 'Optional space-separated recipes to build (empty = all recipes, auto-skipping cache hits)'
         required: false
         type: string
         default: ''
-      publish_gcs:
-        description: 'Publish immutable candidate bundle to GCS (gs://craton-repo/candidates/...)'
+      sdk_sha256:
+        description: 'Optional SDK archive_sha256 (empty = auto-resolve gs://craton-repo/sdk/<profile>/latest.json)'
+        required: false
+        type: string
+        default: ''
+      force_rebuild:
+        description: 'Ignore pkg-cache hits and rebuild selected packages'
         required: false
         type: boolean
-        default: true
+        default: false
 
 permissions:
   contents: read
@@ -69,9 +49,31 @@ jobs:
       - name: Run tests (includes isolated build smoke, no release credentials)
         run: python3 -m unittest discover -s tests -v
 
-  trusted-candidates:
-    name: trusted candidate manifest
-    if: github.event_name == 'workflow_dispatch'
+  resolve-matrix:
+    name: resolve target profiles
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
+    runs-on: ubuntu-24.04
+    outputs:
+      profiles: ${{ steps.set.outputs.profiles }}
+    steps:
+      - id: set
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_PROFILE: ${{ inputs.profile }}
+        run: |
+          if [ "$EVENT_NAME" = "push" ] || [ "$INPUT_PROFILE" = "all" ] || [ -z "$INPUT_PROFILE" ]; then
+            echo 'profiles=["x86_64-clang","aarch64-clang"]' >> "$GITHUB_OUTPUT"
+          else
+            echo "profiles=[\"$INPUT_PROFILE\"]" >> "$GITHUB_OUTPUT"
+          fi
+
+  build-incremental:
+    name: incremental build & publish (${{ matrix.profile }})
+    needs: [resolve-matrix]
+    if: >-
+      (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main'))
+      && vars.GCP_WORKLOAD_IDENTITY_PROVIDER != ''
+      && vars.GCP_SERVICE_ACCOUNT != ''
     runs-on: ubuntu-24.04
     container:
       image: ghcr.io/aagu/os01-ci:latest
@@ -80,6 +82,10 @@ jobs:
       contents: read
       id-token: write
     timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        profile: ${{ fromJson(needs.resolve-matrix.outputs.profiles) }}
     defaults:
       run:
         shell: bash
@@ -88,12 +94,13 @@ jobs:
         uses: actions/checkout@v4
       - name: Mark workspace as git-safe
         run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
-      - name: Fetch SDK bundle and resolve sdk.json archive_sha256
+
+      - name: Resolve and fetch OS01 SDK bundle from GCS
         id: sdk
         env:
-          SDK_URL: ${{ inputs.sdk_url }}
-          SDK_BUNDLE_SHA256: ${{ inputs.sdk_bundle_sha256 }}
-          SDK_ARCHIVE_SHA256_EXPECTED: ${{ inputs.sdk_sha256 }}
+          PROFILE: ${{ matrix.profile }}
+          GCS_BUCKET: ${{ vars.GCS_CANDIDATES_BUCKET || 'craton-repo' }}
+          SDK_SHA256_OVERRIDE: ${{ inputs.sdk_sha256 }}
         run: |
           set -euo pipefail
           mkdir -p build/sdk-download
@@ -101,79 +108,104 @@ jobs:
           import hashlib, json, os, urllib.request, zipfile
           from pathlib import Path
 
-          url = os.environ["SDK_URL"]
-          expected_bundle = os.environ["SDK_BUNDLE_SHA256"]
-          expected_archive = os.environ.get("SDK_ARCHIVE_SHA256_EXPECTED", "").strip()
-          dest = "build/sdk-download/sdk.bundle"
-          urllib.request.urlretrieve(url, dest)
-          h = hashlib.sha256()
-          with open(dest, "rb") as f:
-              for chunk in iter(lambda: f.read(1 << 20), b""):
-                  h.update(chunk)
-          if h.hexdigest() != expected_bundle:
-              raise SystemExit(f"sdk bundle digest mismatch: {h.hexdigest()} != {expected_bundle}")
+          profile = os.environ["PROFILE"]
+          bucket = os.environ["GCS_BUCKET"]
+          override_sha = os.environ.get("SDK_SHA256_OVERRIDE", "").strip()
+          base = f"https://storage.googleapis.com/{bucket}"
+
+          if override_sha:
+              meta_url = f"{base}/sdk/{profile}/{override_sha}/meta.json"
+          else:
+              meta_url = f"{base}/sdk/{profile}/latest.json"
+
+          with urllib.request.urlopen(meta_url, timeout=60) as resp:
+              meta = json.loads(resp.read().decode("utf-8"))
+
+          bundle_url = meta["bundle_url"]
+          expected_bundle_sha = meta["bundle_sha256"]
+          expected_archive_sha = meta["archive_sha256"]
+          platform = meta["platform"]
+
+          dest = Path("build/sdk-download/sdk-bundle.zip")
+          urllib.request.urlretrieve(bundle_url, dest)
+          actual_bundle_sha = hashlib.sha256(dest.read_bytes()).hexdigest()
+          if actual_bundle_sha != expected_bundle_sha:
+              raise SystemExit(
+                  f"SDK bundle digest mismatch: {actual_bundle_sha} != {expected_bundle_sha}"
+              )
+
           extracted = Path("build/sdk-download/extracted")
           with zipfile.ZipFile(dest) as zf:
               zf.extractall(extracted)
           sdk_files = sorted(extracted.rglob("sdk.json"))
           if len(sdk_files) != 1:
-              raise SystemExit(f"expected one sdk.json in bundle, found {sdk_files}")
+              raise SystemExit(f"expected one sdk.json in SDK bundle, found {sdk_files}")
           sdk_json = json.loads(sdk_files[0].read_text(encoding="utf-8"))
-          archive_sha = sdk_json.get("archive_sha256", "")
-          if len(archive_sha) != 64:
-              raise SystemExit(f"invalid archive_sha256 in sdk.json: {archive_sha!r}")
-          if expected_archive and archive_sha != expected_archive:
+          if sdk_json.get("archive_sha256") != expected_archive_sha:
               raise SystemExit(
-                  f"sdk.json archive_sha256 mismatch: {archive_sha} != {expected_archive}"
+                  f"sdk.json archive_sha256 {sdk_json.get('archive_sha256')} != {expected_archive_sha}"
               )
           print(f"path={sdk_files[0]}")
-          print(f"archive_sha256={archive_sha}")
+          print(f"platform={platform}")
+          print(f"archive_sha256={expected_archive_sha}")
           PY
-      - name: Fetch verified upstream sources
-        run: |
-          set -euo pipefail
-          if [ -n "${{ inputs.packages }}" ]; then
-            python3 fetch_sources.py --out build/sources --packages ${{ inputs.packages }}
-          else
-            python3 fetch_sources.py --out build/sources
-          fi
-      - name: Build packages in isolation (no release credentials)
+
+      - name: Determine packages needing build (skip pkg-cache hits)
+        id: plan
         env:
           SDK: ${{ steps.sdk.outputs.path }}
-          PROFILE: ${{ inputs.profile }}
-          TARGET: ${{ inputs.target }}
-          ABI: ${{ inputs.abi }}
+          PLATFORM: ${{ steps.sdk.outputs.platform }}
+          GCS_BUCKET: ${{ vars.GCS_CANDIDATES_BUCKET || 'craton-repo' }}
           PACKAGES: ${{ inputs.packages }}
+          FORCE_REBUILD: ${{ inputs.force_rebuild }}
         run: |
           set -euo pipefail
-          test -n "$SDK"
           if [ -n "$PACKAGES" ]; then
             names="$PACKAGES"
           else
-            names="$(python3 - <<'PY'
-          from pathlib import Path
-          print(" ".join(sorted(p.parent.name for p in Path("packages").glob("*/recipe.json"))))
-          PY
-          )"
+            names="$(python3 -c 'from pathlib import Path; print(" ".join(sorted(p.parent.name for p in Path("packages").glob("*/recipe.json"))))')"
           fi
+          to_build=()
+          hits=()
           for name in $names; do
-            python3 build.py --sdk "$SDK" --package "$name" --sources-dir build/sources \
-              --output-dir "build/candidates/$PROFILE/$name"
+            if [ "$FORCE_REBUILD" != "true" ] && \
+               python3 pkg_cache.py check-hit \
+                 --sdk "$SDK" \
+                 --package "$name" \
+                 --platform "$PLATFORM" \
+                 --base-url "https://storage.googleapis.com/$GCS_BUCKET" >/dev/null; then
+              echo "CACHE HIT:  $name (skipping build)"
+              hits+=("$name")
+            else
+              echo "CACHE MISS: $name (queued for build)"
+              to_build+=("$name")
+            fi
           done
-      - name: Emit candidate manifest bound to SDK archive_sha256
-        env:
-          SDK: ${{ steps.sdk.outputs.path }}
-          PROFILE: ${{ inputs.profile }}
-          PLATFORM: ${{ inputs.platform }}
-          SDK_ARCHIVE_SHA256: ${{ steps.sdk.outputs.archive_sha256 }}
+          echo "to_build=${to_build[*]}" >> "$GITHUB_OUTPUT"
+          echo "hits=${hits[*]}" >> "$GITHUB_OUTPUT"
+
+      - name: Fetch verified upstream sources (misses only)
+        if: steps.plan.outputs.to_build != ''
         run: |
           set -euo pipefail
-          mkdir -p build/manifests
-          out="build/manifests/candidate-manifest-$PROFILE-$SDK_ARCHIVE_SHA256.json"
-          python3 candidate_manifest.py --sdk "$SDK" --platform "$PLATFORM" --out "$out"
-          cat "$out"
+          python3 fetch_sources.py --out build/sources --packages ${{ steps.plan.outputs.to_build }}
+
+      - name: Build missed packages in isolation
+        if: steps.plan.outputs.to_build != ''
+        env:
+          SDK: ${{ steps.sdk.outputs.path }}
+          PROFILE: ${{ matrix.profile }}
+        run: |
+          set -euo pipefail
+          for name in ${{ steps.plan.outputs.to_build }}; do
+            python3 build.py \
+              --sdk "$SDK" \
+              --package "$name" \
+              --sources-dir build/sources \
+              --output-dir "build/candidates/$PROFILE/$name"
+          done
+
       - name: Authenticate to Google Cloud (WIF)
-        if: inputs.publish_gcs && vars.GCP_WORKLOAD_IDENTITY_PROVIDER != '' && vars.GCP_SERVICE_ACCOUNT != ''
         id: gcp-auth
         uses: google-github-actions/auth@v3
         with:
@@ -181,30 +213,32 @@ jobs:
           service_account: ${{ vars.GCP_SERVICE_ACCOUNT }}
           token_format: access_token
           create_credentials_file: false
-      - name: Publish immutable candidate bundle to GCS
-        if: inputs.publish_gcs && vars.GCP_WORKLOAD_IDENTITY_PROVIDER != '' && vars.GCP_SERVICE_ACCOUNT != ''
+
+      - name: Publish built packages to GCS pkg-cache
+        if: steps.plan.outputs.to_build != ''
         env:
           GCS_ACCESS_TOKEN: ${{ steps.gcp-auth.outputs.access_token }}
           GCS_BUCKET: ${{ vars.GCS_CANDIDATES_BUCKET || 'craton-repo' }}
-          PROFILE: ${{ inputs.profile }}
-          SDK_ARCHIVE_SHA256: ${{ steps.sdk.outputs.archive_sha256 }}
+          PROFILE: ${{ matrix.profile }}
+          PLATFORM: ${{ steps.sdk.outputs.platform }}
         run: |
           set -euo pipefail
-          python3 gcs_candidates.py publish \
-            --manifest "build/manifests/candidate-manifest-$PROFILE-$SDK_ARCHIVE_SHA256.json" \
-            --candidates-dir "build/candidates/$PROFILE" \
+          for name in ${{ steps.plan.outputs.to_build }}; do
+            python3 pkg_cache.py publish-package \
+              --candidate-dir "build/candidates/$PROFILE/$name" \
+              --platform "$PLATFORM" \
+              --bucket "$GCS_BUCKET"
+          done
+
+      - name: Update GCS pkg-cache latest pointer
+        env:
+          GCS_ACCESS_TOKEN: ${{ steps.gcp-auth.outputs.access_token }}
+          GCS_BUCKET: ${{ vars.GCS_CANDIDATES_BUCKET || 'craton-repo' }}
+          SDK: ${{ steps.sdk.outputs.path }}
+          PLATFORM: ${{ steps.sdk.outputs.platform }}
+        run: |
+          set -euo pipefail
+          python3 pkg_cache.py update-latest \
+            --sdk "$SDK" \
+            --platform "$PLATFORM" \
             --bucket "$GCS_BUCKET"
-      - name: Upload candidate manifest (debugging artifact)
-        uses: actions/upload-artifact@v4
-        with:
-          name: candidate-manifest-${{ inputs.profile }}-${{ steps.sdk.outputs.archive_sha256 }}
-          path: build/manifests/candidate-manifest-*.json
-          if-no-files-found: error
-          retention-days: 14
-      - name: Upload candidate package trees (debugging artifact)
-        uses: actions/upload-artifact@v4
-        with:
-          name: candidate-packages-${{ inputs.profile }}-${{ steps.sdk.outputs.archive_sha256 }}
-          path: build/candidates/${{ inputs.profile }}
-          if-no-files-found: error
-          retention-days: 14
