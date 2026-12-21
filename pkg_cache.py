@@ -59,7 +59,11 @@ def _source_digest(package_dir: Path) -> str:
     src_path = package_dir / "source.json"
     if not src_path.is_file():
         raise PkgCacheError(f"missing source.json: {src_path}")
-    return _sha256_bytes(src_path.read_bytes())
+    data = json.loads(src_path.read_text(encoding="utf-8"))
+    src = data.get("source")
+    if not isinstance(src, dict):
+        raise PkgCacheError(f"source.json missing 'source' object: {src_path}")
+    return _sha256_bytes(_canonical_json(src))
 
 
 def compute_input_key(
