@@ -198,12 +198,13 @@ class BuildFailureTests(unittest.TestCase):
             self.assertFalse((out / "staging").exists())
 
 
-NINE_SOURCES = (
+PACKAGE_SOURCES = (
     "sqlite3",
     "dte",
     "mbedtls",
     "zstd",
     "lz4",
+    "zlib",
     "tinycc",
     "doomgeneric",
     "dropbear",
@@ -222,12 +223,12 @@ def fake_ar(*members: tuple[str, bytes]) -> bytes:
 
 
 class RecipeCoverageTests(unittest.TestCase):
-    def test_all_nine_sources_resolve_to_buildable_recipes(self) -> None:
+    def test_all_package_sources_resolve_to_buildable_recipes(self) -> None:
         if str(ROOT) not in sys.path:
             sys.path.insert(0, str(ROOT))
         import build as build_mod  # noqa: E402
 
-        for name in NINE_SOURCES:
+        for name in PACKAGE_SOURCES:
             with self.subTest(package=name):
                 package_dir, recipe, source = build_mod.load_recipe(ROOT / "packages", name)
                 self.assertEqual(recipe["name"], name)

@@ -1,0 +1,9 @@
+{
+  "name": "zlib",
+  "os01_path": "thirdpart/zlib",
+  "source": {
+    "kind": "git",
+    "url": "https://github.com/madler/zlib.git",
+    "commit": "99623ef7097352da7993ba614161fd6a311e046e"
+  }
+}
