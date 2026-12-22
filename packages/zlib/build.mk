@@ -31,9 +31,6 @@ $(ZLIB_GEN_ZCONF): $(SRC_DIR)/zconf.h
 	    -e '/^#if HAVE_STDARG_H-0.* may be/s/ HAVE_STDARG_H-0\(.*\) may be/ 1\1 was/' \
 	    $< > $@
 
-# OS01's libc declares lseek() in <sys/stat.h> rather than <unistd.h>.
-$(OUT_DIR)/obj-target/gzlib.o: ZLIB_TARGET_CFLAGS += -include sys/stat.h
-
 $(OUT_DIR)/obj-target/%.o: $(SRC_DIR)/%.c $(ZLIB_GEN_ZCONF)
 	@mkdir -p $(dir $@)
 	$(CC) $(ZLIB_TARGET_CFLAGS) -c $< -o $@
