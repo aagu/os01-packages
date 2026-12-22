@@ -214,6 +214,13 @@ class PkgCacheTests(unittest.TestCase):
                 packages=["dte"],
             )
             self.assertEqual(u1["status"], "updated")
+            ver_key = "pkg-cache/by-version/x86_64-clang/dte/1.11.1.json"
+            self.assertEqual(pub["version_pointer"], {"object": ver_key, "status": "updated"})
+            self.assertIn(ver_key, srv.objects)
+            ver_doc = json.loads(srv.objects[ver_key].decode("utf-8"))
+            self.assertEqual(ver_doc["input_key"], pub["record"]["input_key"])
+            self.assertEqual(ver_doc["version"], "1.11.1")
+
             u2 = pkg_cache.update_latest_pointer(
                 packages_root=ROOT / "packages",
                 sdk=sdk,
@@ -225,6 +232,24 @@ class PkgCacheTests(unittest.TestCase):
                 packages=["dte"],
             )
             self.assertEqual(u2["status"], "updated")
+            self.assertEqual(u2["version_pointers"].get(ver_key), "updated")
+
+            # Rebuilding the same upstream version with a newer SDK updates by-version in place.
+            cand_json = json.loads((cand_dir / "candidate.json").read_text(encoding="utf-8"))
+            cand_json["sdk"]["archive_sha256"] = "b" * 64
+            (cand_dir / "candidate.json").write_text(json.dumps(cand_json), encoding="utf-8")
+            pub3 = pkg_cache.publish_package(
+                candidate_dir=cand_dir,
+                packages_root=ROOT / "packages",
+                platform="x86_64-uefi",
+                bucket="craton-repo",
+                api_root=srv.url,
+                token="tok",
+            )
+            self.assertNotEqual(pub3["record"]["input_key"], pub["record"]["input_key"])
+            ver_doc2 = json.loads(srv.objects[ver_key].decode("utf-8"))
+            self.assertEqual(ver_doc2["input_key"], pub3["record"]["input_key"])
+            self.assertEqual(ver_doc2["sdk_sha256"], "b" * 64)
 
 
 if __name__ == "__main__":

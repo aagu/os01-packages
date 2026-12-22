@@ -10,6 +10,10 @@ Layout under ``gs://<bucket>/pkg-cache/``:
       inputs (recipe_digest, source_digest, sdk_sha256, target, abi, platform)
       — independent of the repository-wide recipes_commit so unchanged packages
       are never rebuilt or retired.
+  pkg-cache/by-version/<profile>/<package>/<version>.json
+      Mutable pointer mapping an upstream package version to its latest
+      verified by-key record and output digests (consumed by OS01 version-pinned
+      ``config/packages.lock`` format 3).
   pkg-cache/latest/<profile>.json
       Lightweight mutable pointer mapping each package to its latest verified
       by-key record and output digests (consumed by ``make pkg-lock-sync``).
@@ -426,7 +430,24 @@ def publish_package(
             token=auth_token,
         )
 
-    return {"record": record, "objects": uploaded}
+    ver_obj = f"{clean}/by-version/{sdk['profile']}/{package}/{cand['version']}.json"
+    if dry_run:
+        ver_status = "dry-run"
+    else:
+        ver_status = upload_mutable(
+            api_root=api_root,
+            bucket=bucket,
+            object_name=ver_obj,
+            data=record_bytes,
+            content_type="application/json",
+            token=auth_token,
+        )
+
+    return {
+        "record": record,
+        "objects": uploaded,
+        "version_pointer": {"object": ver_obj, "status": ver_status},
+    }
 
 
 def update_latest_pointer(
@@ -476,12 +497,27 @@ def update_latest_pointer(
     clean = prefix.strip("/")
     obj_name = f"{clean}/latest/{sdk['profile']}.json"
     payload = (json.dumps(latest, indent=2, sort_keys=True) + "\n").encode("utf-8")
+    version_pointers: dict[str, str] = {}
     if dry_run:
         status = "dry-run"
+        for name, rec in sorted(resolved_pkgs.items()):
+            ver_obj = f"{clean}/by-version/{sdk['profile']}/{name}/{rec['version']}.json"
+            version_pointers[ver_obj] = "dry-run"
     else:
         auth_token = token or os.environ.get("GCS_ACCESS_TOKEN") or ""
         if not auth_token:
             raise PkgCacheError("GCS_ACCESS_TOKEN is required when --dry-run is not set")
+        for name, rec in sorted(resolved_pkgs.items()):
+            ver_obj = f"{clean}/by-version/{sdk['profile']}/{name}/{rec['version']}.json"
+            rec_payload = (json.dumps(rec, indent=2, sort_keys=True) + "\n").encode("utf-8")
+            version_pointers[ver_obj] = upload_mutable(
+                api_root=api_root,
+                bucket=bucket,
+                object_name=ver_obj,
+                data=rec_payload,
+                content_type="application/json",
+                token=auth_token,
+            )
         status = upload_mutable(
             api_root=api_root,
             bucket=bucket,
@@ -490,7 +526,12 @@ def update_latest_pointer(
             content_type="application/json",
             token=auth_token,
         )
-    return {"object": obj_name, "status": status, "packages": sorted(resolved_pkgs.keys())}
+    return {
+        "object": obj_name,
+        "status": status,
+        "packages": sorted(resolved_pkgs.keys()),
+        "version_pointers": version_pointers,
+    }
 
 
 def _load_sdk_json(path: Path) -> dict[str, Any]:
