@@ -6,6 +6,7 @@ from __future__ import annotations
 import hashlib
 import http.server
 import json
+import re
 import sys
 import tempfile
 import threading
@@ -26,6 +27,8 @@ class _MockPkgCacheServer:
     def __init__(self) -> None:
         self.objects: dict[str, bytes] = {}
         self.generations: dict[str, int] = {}
+        # Object metadata seen on the last write of each object (e.g. cacheControl).
+        self.upload_meta: dict[str, dict[str, str]] = {}
         store = self
 
         class Handler(http.server.BaseHTTPRequestHandler):
@@ -82,16 +85,53 @@ class _MockPkgCacheServer:
                     return
                 parsed = urllib.parse.urlparse(self.path)
                 qs = urllib.parse.parse_qs(parsed.query)
-                name = qs["name"][0]
+                length = int(self.headers.get("Content-Length", "0"))
+                body = self.rfile.read(length)
+                upload_type = qs.get("uploadType", ["media"])[0]
+                meta: dict[str, str] = {}
+                if upload_type == "multipart":
+                    m = re.search(r"boundary=([^;]+)", self.headers.get("Content-Type", ""))
+                    if m is None:
+                        self.send_response(400)
+                        self.end_headers()
+                        return
+                    boundary = m.group(1).encode("utf-8")
+                    open_delim = b"--" + boundary + b"\r\n"
+                    close_delim = b"\r\n--" + boundary + b"--"
+                    if not (body.startswith(open_delim) and body.endswith(close_delim + b"\r\n")):
+                        self.send_response(400)
+                        self.end_headers()
+                        return
+                    inner = body[len(open_delim) : -len(close_delim) - 2]
+                    raw_parts = inner.split(b"\r\n--" + boundary + b"\r\n")
+                    if len(raw_parts) < 2:
+                        self.send_response(400)
+                        self.end_headers()
+                        return
+                    meta_headers, meta_payload = raw_parts[0].split(b"\r\n\r\n", 1)
+                    if b"application/json" not in meta_headers.split(b"\r\n")[0].lower():
+                        self.send_response(400)
+                        self.end_headers()
+                        return
+                    media_headers, media_payload = raw_parts[1].split(b"\r\n\r\n", 1)
+                    if b"application/json" not in media_headers.split(b"\r\n")[0].lower():
+                        self.send_response(400)
+                        self.end_headers()
+                        return
+                    meta = json.loads(meta_payload.decode("utf-8"))
+                    name = meta["name"]
+                    data = media_payload
+                else:
+                    name = qs["name"][0]
+                    data = body
                 if_gen = qs.get("ifGenerationMatch", [None])[0]
                 cur_gen = store.generations.get(name, 0)
                 if if_gen is not None and int(if_gen) != cur_gen:
                     self.send_response(412)
                     self.end_headers()
                     return
-                length = int(self.headers.get("Content-Length", "0"))
-                body = self.rfile.read(length)
-                store.objects[name] = body
+                store.objects[name] = data
+                store.upload_meta[name] = meta
                 store.generations[name] = cur_gen + 1
                 self.send_response(200)
                 self.end_headers()
@@ -215,6 +255,9 @@ class PkgCacheTests(unittest.TestCase):
             )
             self.assertEqual(u1["status"], "updated")
             ver_key = "pkg-cache/by-version/x86_64-clang/dte/1.11.1.json"
+            # Mutable pointers must ship no-cache so consumers never see stale
+            # copies from GCS edge caches after an overwrite.
+            self.assertEqual(srv.upload_meta[ver_key].get("cacheControl"), "no-cache")
             self.assertEqual(pub["version_pointer"], {"object": ver_key, "status": "updated"})
             self.assertIn(ver_key, srv.objects)
             ver_doc = json.loads(srv.objects[ver_key].decode("utf-8"))

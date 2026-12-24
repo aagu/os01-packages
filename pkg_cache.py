@@ -292,7 +292,13 @@ def upload_mutable(
     content_type: str,
     token: str,
 ) -> str:
-    """Optimistically replace a mutable pointer (e.g. pkg-cache/latest/<profile>.json)."""
+    """Optimistically replace a mutable pointer (e.g. pkg-cache/latest/<profile>.json).
+
+    Mutable pointers are uploaded with ``cacheControl: no-cache``: GCS serves
+    public objects with ``Cache-Control: public, max-age=3600`` by default, and
+    overwriting an object does not purge cached copies, so consumers could read
+    a stale pointer for up to an hour after each rewrite.
+    """
     bucket_q = urllib.parse.quote(bucket, safe="")
     obj_q = urllib.parse.quote(object_name, safe="")
     meta_url = f"{api_root.rstrip('/')}/storage/v1/b/{bucket_q}/o/{obj_q}"
@@ -304,12 +310,27 @@ def upload_mutable(
     else:
         raise PkgCacheError(f"failed to read generation for {object_name} (HTTP {status})")
 
-    query = urllib.parse.urlencode(
-        {"uploadType": "media", "name": object_name, "ifGenerationMatch": gen}
+    boundary = "os01-pkg-cache-multipart-boundary"
+    metadata = json.dumps({"name": object_name, "cacheControl": "no-cache"}).encode("utf-8")
+    multipart_body = b"".join(
+        [
+            f"--{boundary}\r\n".encode(),
+            b"Content-Type: application/json; charset=UTF-8\r\n\r\n",
+            metadata,
+            f"\r\n--{boundary}\r\n".encode(),
+            f"Content-Type: {content_type}\r\n\r\n".encode(),
+            data,
+            f"\r\n--{boundary}--\r\n".encode(),
+        ]
     )
+    query = urllib.parse.urlencode({"uploadType": "multipart", "ifGenerationMatch": gen})
     up_url = f"{api_root.rstrip('/')}/upload/storage/v1/b/{bucket_q}/o?{query}"
     up_status, up_body = _http_request(
-        up_url, method="POST", token=token, data=data, content_type=content_type
+        up_url,
+        method="POST",
+        token=token,
+        data=multipart_body,
+        content_type=f"multipart/related; boundary={boundary}",
     )
     if up_status not in (200, 201):
         raise PkgCacheError(
