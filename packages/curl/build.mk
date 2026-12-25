@@ -7,7 +7,9 @@ CURL_HOST := $(if $(filter aarch64%,$(TARGET)),aarch64-unknown-linux-gnu,x86_64-
 CURL_BUILD := $(shell uname -m)-pc-linux-gnu
 
 CURL_CC_WRAPPER := $(OUT_DIR)/curl-cc
+CURL_RANLIB := $(shell command -v llvm-ranlib 2>/dev/null || command -v ranlib 2>/dev/null || echo ranlib)
 CURL_CFLAGS := -O2 $(ARCH_FLAGS) -fstack-protector-strong \
+	-ffunction-sections -fdata-sections \
 	-include $(CURL_CONFIG_DIR)/curl_os01_compat.h
 CURL_LDFLAGS := -fuse-ld=lld -static-pie -Wl,-pie -Wl,-Bstatic -nostdlib \
 	-L$(SDK_ROOT)/usr/lib $(SDK_ROOT)/usr/lib/crt0.o \
@@ -30,7 +32,7 @@ $(OUT_DIR)/curl.elf: $(SRC_DIR)/configure $(CURL_CONFIG_DIR)/curl_os01_compat.h 
 	cd "$(CURL_BUILD_DIR)"; \
 	CC="$(CURL_CC_WRAPPER)" \
 	AR="$(AR)" \
-	RANLIB="llvm-ranlib" \
+	RANLIB="$(CURL_RANLIB)" \
 	LIBS="-lc -lm" \
 	CFLAGS="$(CURL_CFLAGS)" \
 	LDFLAGS="$(CURL_LDFLAGS)" \
