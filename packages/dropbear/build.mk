@@ -5,6 +5,7 @@ PKG_NAME := dropbear
 PKG_OUTPUTS := dropbear
 
 DB_PACKAGE_DIR := $(dir $(abspath $(lastword $(MAKEFILE_LIST))))
+include $(SDK_ROOT)/usr/lib/user-dynamic.mk
 DB_CFG := $(DB_PACKAGE_DIR)config
 DB_SRC_ROOT := $(abspath $(SRC_DIR)/..)
 include $(DB_CFG)/dropbear-sources.mk
@@ -32,15 +33,6 @@ DB_CFLAGS := \
 	-DLTC_NO_ASM -DLTM_NO_ASM -DUSE_LTM -DLTM_DESC \
 	-Wno-unused-parameter -Wno-sign-compare -Wno-deprecated-declarations \
 	-Wno-unused-function -Wno-unused-variable -Wno-implicit-fallthrough
-
-DB_LDFLAGS := \
-	--target=$(TARGET) -fuse-ld=lld \
-	-static-pie -Wl,-pie -Wl,-Bstatic -nostdlib \
-	-L$(SDK_ROOT)/usr/lib $(SDK_ROOT)/usr/lib/crt0.o \
-	-Wl,--no-dynamic-linker \
-	-Wl,-z,max-page-size=4096 -Wl,-z,text -Wl,-z,norelro \
-	-Wl,--pack-dyn-relocs=none -Wl,--gc-sections \
-	-Wl,-T,$(SDK_ROOT)/usr/lib/user-pie.ld
 
 DB_SVR_OBJS := $(patsubst %.c,$(DB_OBJ_DIR)/src/%.o,$(DROPBEAR_SVR_SRCS))
 DB_LTM_OBJS := $(patsubst %.c,$(DB_OBJ_DIR)/ltm/%.o,$(DROPBEAR_LTM_SRCS))
@@ -81,7 +73,7 @@ $(OUT_DIR)/libtomcrypt.a: $(DB_LTC_OBJS)
 
 $(OUT_DIR)/dropbear.elf: $(DB_SVR_OBJS) $(OUT_DIR)/libtomcrypt.a $(OUT_DIR)/libtommath.a
 	@mkdir -p $(dir $@)
-	$(CC) $(DB_LDFLAGS) \
+	$(CC) --target=$(TARGET) -fuse-ld=lld $(OS01_DYNAMIC_LDFLAGS) \
 	  $(DB_SVR_OBJS) \
 	  $(OUT_DIR)/libtomcrypt.a \
 	  $(OUT_DIR)/libtommath.a \

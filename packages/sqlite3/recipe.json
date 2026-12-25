@@ -1,7 +1,7 @@
 {
   "name": "sqlite3",
   "version": "3.55.0",
-  "revision": 1,
+  "revision": 2,
   "source_sha256": "c3408626159420e3096ff78825648787eb92e3e1250ecbae1ea096cfeb1fd782",
   "sources": [
     "source.json",

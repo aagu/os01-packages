@@ -1,7 +1,7 @@
 {
   "name": "busybox",
   "version": "1.36.1",
-  "revision": 1,
+  "revision": 2,
   "license": "GPL-2.0-only",
   "sources": [
     "source.json",

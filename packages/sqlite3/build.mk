@@ -5,6 +5,7 @@ PKG_NAME := sqlite3
 PKG_OUTPUTS := sqlite3-dev sqlite3
 SQLITE3_SOURCE_FILE := $(SRC_DIR)/sqlite3.c
 SQLITE3_CONFIG_DIR := $(dir $(abspath $(lastword $(MAKEFILE_LIST))))config
+include $(SDK_ROOT)/usr/lib/user-dynamic.mk
 include $(SQLITE3_CONFIG_DIR)/sqlite3-flags.mk
 
 SQLITE3_CFLAGS := \
@@ -34,12 +35,8 @@ $(OUT_DIR)/sqlite3ext.h: $(SRC_DIR)/sqlite3ext.h
 sqlite3: sqlite3-dev $(OUT_DIR)/sqlite3.elf
 
 $(OUT_DIR)/sqlite3.elf: $(OUT_DIR)/libsqlite3.a $(OUT_DIR)/shell.o $(OUT_DIR)/os01_shell_compat.o
-	$(CC) --target=$(TARGET) -fuse-ld=lld -static-pie -Wl,-pie -Wl,-Bstatic -nostdlib \
-	  -L$(OUT_DIR) -L$(SDK_ROOT)/usr/lib $(SDK_ROOT)/usr/lib/crt0.o \
-	  -Wl,--no-dynamic-linker -Wl,-z,max-page-size=4096 -Wl,-z,text -Wl,-z,norelro \
-	  -Wl,--pack-dyn-relocs=none -Wl,--gc-sections \
-	  -Wl,-T,$(SDK_ROOT)/usr/lib/user-pie.ld \
-	  $^ -lsqlite3 -lc -lm -o $@
+	$(CC) --target=$(TARGET) -fuse-ld=lld $(OS01_DYNAMIC_LDFLAGS) \
+	  $(OUT_DIR)/shell.o $(OUT_DIR)/os01_shell_compat.o $(OUT_DIR)/libsqlite3.a -lc -lm -o $@
 
 $(OUT_DIR)/shell.o: $(SRC_DIR)/shell.c
 	$(CC) $(SQLITE3_CFLAGS) -c $< -o $@

@@ -5,6 +5,7 @@ PKG_NAME := tinycc
 PKG_OUTPUTS := tinycc
 
 TINYCC_CFG_DIR := $(dir $(abspath $(lastword $(MAKEFILE_LIST))))config
+include $(SDK_ROOT)/usr/lib/user-dynamic.mk
 include $(TINYCC_CFG_DIR)/tcc-sources.mk
 
 TINYCC_A64 := $(filter aarch64%,$(TARGET))
@@ -33,15 +34,6 @@ TINYCC_COMMON_CFLAGS := \
 	-Wno-unused-parameter -Wno-sign-compare -Wno-unused-function \
 	-Wno-unused-variable -Wno-implicit-fallthrough -Wno-pointer-sign \
 	-Wno-missing-field-initializers -Wno-shift-negative-value
-
-TINYCC_LDFLAGS := \
-	--target=$(TARGET) -fuse-ld=lld \
-	-static-pie -Wl,-pie -Wl,-Bstatic -nostdlib \
-	-L$(SDK_ROOT)/usr/lib $(SDK_ROOT)/usr/lib/crt0.o \
-	-Wl,--no-dynamic-linker \
-	-Wl,-z,max-page-size=4096 -Wl,-z,text -Wl,-z,norelro \
-	-Wl,--pack-dyn-relocs=none -Wl,--gc-sections \
-	-Wl,-T,$(SDK_ROOT)/usr/lib/user-pie.ld
 
 TINYCC_LIBTCC1_CFLAGS := \
 	--target=$(TARGET) \
@@ -94,7 +86,7 @@ $(TINYCC_COMPAT_OBJ): $(TINYCC_CFG_DIR)/tcc_os01_compat.c $(TINYCC_CFG_DIR)/conf
 	$(CC) $(TINYCC_COMMON_CFLAGS) -c $< -o $@
 
 $(OUT_DIR)/tcc.elf: $(TINYCC_ALL_OBJS)
-	$(CC) $(TINYCC_LDFLAGS) $(TINYCC_ALL_OBJS) -lc -lm -o $@
+	$(CC) --target=$(TARGET) -fuse-ld=lld $(OS01_DYNAMIC_LDFLAGS) $(TINYCC_ALL_OBJS) -lc -lm -o $@
 
 $(TINYCC_LIB_OBJ_DIR)/%.o: $(SRC_DIR)/lib/%.c $(TINYCC_CFG_DIR)/config.h
 	@mkdir -p $(dir $@)

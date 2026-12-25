@@ -40,7 +40,7 @@ CONFIG_BUSYBOX_EXEC_PATH="/bin/busybox"
 #
 # Build Options
 #
-CONFIG_STATIC=y
+# CONFIG_STATIC is not set
 # CONFIG_PIE is not set
 # CONFIG_NOMMU is not set
 # CONFIG_BUILD_LIBBUSYBOX is not set
@@ -50,13 +50,8 @@ CONFIG_STATIC=y
 CONFIG_CROSS_COMPILER_PREFIX=""
 CONFIG_SYSROOT=""
 CONFIG_EXTRA_CFLAGS="-nostdinc -DHAVE_GETLINE=1 -DBB_GLOBAL_CONST= -I../../libc/include -I../../kernel/include -isystem@TARGET_INCLUDEDIR@ -isystem@CLANG_RESOURCE_DIR@/include -fstack-protector-strong"
-# -Wl,crt0.o form is deliberate: busybox's scripts/Makefile.lib feeds
-# LDFLAGS/EXTRA_LDFLAGS (minus -Wl, items) to every intermediate `ld -r`
-# (built-in.o/lib.a), so a bare object path would be swallowed into each
-# relocatable and duplicate _start; -Wl, items are filtered out there and
-# reach only the final driver link.
-CONFIG_EXTRA_LDFLAGS="-static -nostartfiles -L@TARGET_LIBDIR@ -lc -Wl,@TARGET_LIBDIR@/crt0.o -Wl,-T,@TARGET_LINKERSCRIPT@"
-CONFIG_EXTRA_LDLIBS=""
+CONFIG_EXTRA_LDFLAGS=""
+CONFIG_EXTRA_LDLIBS="c"
 # CONFIG_USE_PORTABLE_CODE is not set
 # CONFIG_STACK_OPTIMIZATION_386 is not set
 # CONFIG_STATIC_LIBGCC is not set

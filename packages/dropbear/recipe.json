@@ -1,7 +1,7 @@
 {
   "name": "dropbear",
   "version": "2026.94.0",
-  "revision": 1,
+  "revision": 2,
   "license": "MIT",
   "sources": [
     "source.json",

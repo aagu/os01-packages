@@ -1,7 +1,7 @@
 {
   "name": "tinycc",
   "version": "0.9.28",
-  "revision": 2,
+  "revision": 3,
   "license": "LGPL-2.1-or-later",
   "sources": [
     "source.json",

@@ -4,6 +4,7 @@
 PKG_NAME := dte
 PKG_OUTPUTS := dte
 DTE_CONFIG_DIR := $(dir $(abspath $(lastword $(MAKEFILE_LIST))))config
+include $(SDK_ROOT)/usr/lib/user-dynamic.mk
 DTE_WORK := $(abspath $(SRC_DIR)/..)
 DTE_GENERATED_DIR := $(DTE_WORK)/build
 include $(DTE_CONFIG_DIR)/dte-sources.mk
@@ -49,8 +50,5 @@ $(OUT_DIR)/obj/os01/dte_os01_compat.o: $(DTE_CONFIG_DIR)/dte_os01_compat.c
 	$(CC) $(DTE_CFLAGS) -c $< -o $@
 
 $(OUT_DIR)/dte.elf: $(DTE_OBJS)
-	$(CC) --target=$(TARGET) -fuse-ld=lld -static-pie -Wl,-pie -Wl,-Bstatic -nostdlib \
-	  -L$(SDK_ROOT)/usr/lib $(SDK_ROOT)/usr/lib/crt0.o \
-	  -Wl,--no-dynamic-linker -Wl,-z,max-page-size=4096 -Wl,-z,text -Wl,-z,norelro \
-	  -Wl,--pack-dyn-relocs=none -Wl,--gc-sections \
-	  -Wl,-T,$(SDK_ROOT)/usr/lib/user-pie.ld $(DTE_OBJS) -lc -o $@
+	$(CC) --target=$(TARGET) -fuse-ld=lld $(OS01_DYNAMIC_LDFLAGS) \
+	  $(DTE_OBJS) -lc -o $@
