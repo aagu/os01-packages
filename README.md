@@ -4,8 +4,8 @@ OS01 用户态第三方软件的独立配方与增量构建仓库。每个包在
 
 ## 维护范围与边界
 
-本仓库维护 10 个第三方用户态/工具库配方，支持 `x86_64-unknown-none` 与 `aarch64-none-elf` 双架构隔离构建：
-`busybox`、`doomgeneric`、`dropbear`、`dte`、`lz4`、`mbedtls`、`sqlite3`、`tinycc`、`zlib`、`zstd`。
+本仓库维护 11 个第三方用户态/工具库配方，支持 `x86_64-unknown-none` 与 `aarch64-none-elf` 双架构隔离构建：
+`busybox`、`curl`、`doomgeneric`、`dropbear`、`dte`、`lz4`、`mbedtls`、`sqlite3`、`tinycc`、`zlib`、`zstd`。
 
 - **本仓库负责**：校验上游来源、按单包输入键（`input_key`）增量构建、将不可变输出归档与单包构建记录发布到 GCS `pkg-cache/`，并更新 `pkg-cache/latest/<profile>.json`。
 - **OS01 主仓负责**：内核、引导器、原生程序、SDK 自动发布（`gs://craton-repo/sdk/<profile>/latest.json`）、按需回源预构建包、`make pkg-lock-sync` 锁同步、`.ospkg` 签名发布以及引用计数 GC。

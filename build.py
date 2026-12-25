@@ -322,10 +322,13 @@ def _safe_extract_tar(archive: Path, dest: Path) -> None:
     try:
         with tarfile.open(archive, "r:*") as tar:
             for member in tar.getmembers():
-                if not member.isfile():
-                    raise BuildError(f"source archive contains unsupported member: {member.name}")
                 if member.name.startswith("/") or "\\" in member.name or ".." in Path(member.name).parts:
                     raise BuildError(f"source archive member escapes root: {member.name}")
+                if member.isdir():
+                    (dest / member.name).mkdir(parents=True, exist_ok=True)
+                    continue
+                if not member.isfile():
+                    raise BuildError(f"source archive contains unsupported member: {member.name}")
                 target = dest / member.name
                 target.parent.mkdir(parents=True, exist_ok=True)
                 source = tar.extractfile(member)
