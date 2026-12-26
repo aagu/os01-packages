@@ -17,7 +17,7 @@ def check(path, checkout):
         raise ValueError(f"{name}: invalid name or path")
     if not re.fullmatch(r"https://[^/\s]+/\S+", src["url"]):
         raise ValueError(f"{name}: invalid source URL")
-    key, length = {"git": ("commit", 40), "archive": ("sha256", 64)}[src["kind"]]
+    key, length = {"git": ("commit", 40), "archive": ("sha256", 64), "file": ("sha256", 64)}[src["kind"]]
     if not re.fullmatch("[0-9a-f]{%d}" % length, src[key]):
         raise ValueError(f"{name}: invalid {key}")
 

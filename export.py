@@ -61,17 +61,17 @@ def _validate_source_json(package_dir: Path, recipe: dict[str, Any]) -> None:
     if not isinstance(src, dict):
         raise ExportError("source.json source must be an object")
     kind = src.get("kind")
-    if kind == "archive":
+    if kind in ("archive", "file"):
         digest = src.get("sha256")
         if not isinstance(digest, str) or not SHA_RE.fullmatch(digest):
-            raise ExportError("source.json archive sha256 is invalid")
+            raise ExportError(f"source.json {kind} sha256 is invalid")
         expected = recipe.get("source_sha256")
         if expected is None:
-            raise ExportError("archive recipe must declare source_sha256")
+            raise ExportError(f"{kind} recipe must declare source_sha256")
         if not isinstance(expected, str) or not SHA_RE.fullmatch(expected):
             raise ExportError("recipe source_sha256 is invalid")
         if expected != digest:
-            raise ExportError(f"source archive digest mismatch: recipe {expected} != source.json {digest}")
+            raise ExportError(f"source {kind} digest mismatch: recipe {expected} != source.json {digest}")
     elif kind == "git":
         commit = src.get("commit")
         if not isinstance(commit, str) or not re.fullmatch(r"[0-9a-f]{40}", commit):

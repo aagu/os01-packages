@@ -1,7 +1,7 @@
 {
   "name": "curl",
   "version": "8.24.0",
-  "revision": 1,
+  "revision": 2,
   "license": "curl",
   "source_sha256": "fc2186817a3966cc99567da5d7284bcd5ed0538d654a634f666ebeeeebe4b174",
   "sources": [
@@ -19,14 +19,25 @@
   ],
   "build_requires": [
     "host:clang",
-    "target:libc-dev"
+    "target:libc-dev",
+    "target:mbedtls-dev"
   ],
+  "target_deps": {
+    "mbedtls-dev": {
+      "package": "mbedtls",
+      "digests": {
+        "x86_64-clang": "3ad6db64ccea0a81c13d083c7deca274b238d80f6e71e727bd0ee3e4fc8b528e",
+        "aarch64-clang": "f9a9dcd386934b5f57f6fb92f95e088c53d9c27e6a38963d8b81584f92d444e4"
+      }
+    }
+  },
   "outputs": [
     {
       "name": "curl",
       "target": "curl.elf",
       "requires": [
-        "libc-dev"
+        "libc-dev",
+        "mbedtls-dev"
       ],
       "files": [
         {
