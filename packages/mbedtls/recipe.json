@@ -1,7 +1,7 @@
 {
   "name": "mbedtls",
   "version": "3.6.2",
-  "revision": 1,
+  "revision": 2,
   "sources": [
     "source.json",
     "recipe.json",

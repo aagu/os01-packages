@@ -5,10 +5,10 @@
 /* ── Platform ──────────────────────────────────────────────── */
 #undef  MBEDTLS_NET_C
 #undef  MBEDTLS_TIMING_C
-#undef  MBEDTLS_FS_IO
 #define MBEDTLS_NO_PLATFORM_ENTROPY
-#define MBEDTLS_NO_DEFAULT_RNG
-#define MBEDTLS_PLATFORM_MS_TIME_ALT  /* provide our own mbedtls_ms_time */
+#define MBEDTLS_ENTROPY_HARDWARE_ALT  /* os01_platform.c: getrandom() */
+#define MBEDTLS_PLATFORM_MS_TIME_ALT  /* os01_platform.c: clock_gettime() */
+#define MBEDTLS_PLATFORM_SETBUF_MACRO(stream, buf) ((void)(stream), (void)(buf))
 
 /* ── Server not needed ─────────────────────────────────────── */
 #undef  MBEDTLS_SSL_SRV_C
@@ -46,8 +46,6 @@
 #undef  MBEDTLS_CMAC_C
 #undef  MBEDTLS_CCM_C
 #undef  MBEDTLS_NIST_KW_C
-#undef  MBEDTLS_PSA_CRYPTO_C
-#undef  MBEDTLS_USE_PSA_CRYPTO
 #undef  MBEDTLS_PSA_CRYPTO_STORAGE_C
 #undef  MBEDTLS_PSA_ITS_FILE_C
 

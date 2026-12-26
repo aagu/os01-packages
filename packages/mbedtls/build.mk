@@ -24,12 +24,20 @@ MBEDTLS_HOST_CFLAGS := \
 	-DMBEDTLS_USER_CONFIG_FILE='<mbedtls/os01_mbedtls_config.h>' \
 	$(MBEDTLS_COMMON_CFLAGS)
 
-MBEDTLS_TARGET_OBJS := $(patsubst %.c,$(OUT_DIR)/obj-target/%.o,$(MBEDTLS_SOURCES))
-MBEDTLS_HOST_OBJS   := $(patsubst %.c,$(OUT_DIR)/obj-host/%.o,$(MBEDTLS_SOURCES))
+MBEDTLS_TARGET_OBJS := $(patsubst %.c,$(OUT_DIR)/obj-target/%.o,$(MBEDTLS_SOURCES)) $(OUT_DIR)/obj-target/os01_platform.o
+MBEDTLS_HOST_OBJS   := $(patsubst %.c,$(OUT_DIR)/obj-host/%.o,$(MBEDTLS_SOURCES)) $(OUT_DIR)/obj-host/os01_platform.o
 
 $(OUT_DIR)/config-include/mbedtls/os01_mbedtls_config.h: $(MBEDTLS_CONFIG_DIR)/mbedtls_config.h
 	@mkdir -p $(dir $@)
 	cp $< $@
+
+$(OUT_DIR)/obj-target/os01_platform.o: $(MBEDTLS_CONFIG_DIR)/os01_platform.c $(OUT_DIR)/config-include/mbedtls/os01_mbedtls_config.h
+	@mkdir -p $(dir $@)
+	$(CC) $(MBEDTLS_TARGET_CFLAGS) -c $< -o $@
+
+$(OUT_DIR)/obj-host/os01_platform.o: $(MBEDTLS_CONFIG_DIR)/os01_platform.c $(OUT_DIR)/config-include/mbedtls/os01_mbedtls_config.h
+	@mkdir -p $(dir $@)
+	$(HOST_CC) $(MBEDTLS_HOST_CFLAGS) -c $< -o $@
 
 $(OUT_DIR)/obj-target/%.o: $(SRC_DIR)/library/%.c $(OUT_DIR)/config-include/mbedtls/os01_mbedtls_config.h
 	@mkdir -p $(dir $@)
