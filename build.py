@@ -482,7 +482,7 @@ def _make_env() -> dict[str, str]:
     return env
 
 
-def _output_archive_digest(files: list[tuple[str, bytes, int]]) -> str:
+def _build_output_archive(files: list[tuple[str, bytes, int]]) -> bytes:
     buf = io.BytesIO()
     with tarfile.open(fileobj=buf, mode="w", format=tarfile.USTAR_FORMAT) as tar:
         for name, data, mode in sorted(files, key=lambda item: item[0]):
@@ -495,7 +495,206 @@ def _output_archive_digest(files: list[tuple[str, bytes, int]]) -> str:
             info.uname = ""
             info.gname = ""
             tar.addfile(info, io.BytesIO(data))
-    return _sha256_bytes(buf.getvalue())
+    return buf.getvalue()
+
+
+def _output_archive_digest(files: list[tuple[str, bytes, int]]) -> str:
+    return _sha256_bytes(_build_output_archive(files))
+
+
+def resolve_target_deps(
+    recipe: dict[str, Any],
+    profile: str,
+    *,
+    dep_lock_path: Path | None = None,
+) -> list[dict[str, str]]:
+    """Resolve locked target dependencies for ``profile``."""
+    raw_deps = recipe.get("target_deps") or {}
+    overrides: dict[str, Any] = {}
+    if dep_lock_path is not None:
+        overrides = _read_json(dep_lock_path, "dep-lock")
+        if not isinstance(overrides, dict):
+            raise BuildError("dep-lock must be a JSON object")
+
+    resolved: list[dict[str, str]] = []
+    for dep_name in sorted(raw_deps):
+        spec = raw_deps[dep_name]
+        package = spec["package"]
+        if dep_name in overrides:
+            ov = overrides[dep_name]
+            if isinstance(ov, str):
+                digest = ov
+            elif isinstance(ov, dict):
+                digest = ov.get("digest", "")
+                if "package" in ov:
+                    package = ov["package"]
+            else:
+                raise BuildError(f"invalid dep-lock entry for {dep_name!r}")
+        else:
+            digests = spec.get("digests") or {}
+            if profile not in digests:
+                raise BuildError(
+                    f"target dependency {dep_name!r} has no locked digest for profile {profile!r}"
+                )
+            digest = digests[profile]
+        if not isinstance(digest, str) or len(digest) != 64:
+            raise BuildError(f"target dependency {dep_name!r} has invalid sha256 digest {digest!r}")
+        resolved.append({"name": dep_name, "package": package, "digest": digest})
+    return resolved
+
+
+def _load_dep_tar_from_candidate(
+    cand_dir: Path,
+    *,
+    dep_name: str,
+    sdk: dict[str, Any],
+    expected_digest: str,
+) -> bytes:
+    cand = _read_json(cand_dir / "candidate.json", f"dependency candidate {dep_name}")
+    if not isinstance(cand, dict):
+        raise BuildError(f"dependency {dep_name!r}: candidate.json must be an object")
+    if cand.get("target") != sdk["target"] or cand.get("abi") != sdk["abi"]:
+        raise BuildError(
+            f"wrong architecture dependency {dep_name!r}: candidate is "
+            f"{cand.get('target')}/{cand.get('abi')}, expected {sdk['target']}/{sdk['abi']}"
+        )
+    outputs = cand.get("outputs") or {}
+    if dep_name not in outputs:
+        raise BuildError(f"dependency candidate {cand_dir} does not contain output {dep_name!r}")
+    out_spec = outputs[dep_name]
+    if out_spec.get("domain", "target") != "target":
+        raise BuildError(
+            f"wrong domain for target dependency {dep_name!r}: got {out_spec.get('domain')!r}"
+        )
+    declared_digest = out_spec.get("digest")
+    if declared_digest != expected_digest:
+        raise BuildError(
+            f"dependency digest mismatch for {dep_name!r}: "
+            f"candidate declares {declared_digest}, locked {expected_digest}"
+        )
+    staging = cand_dir / "staging"
+    tar_inputs: list[tuple[str, bytes, int]] = []
+    for file_spec in out_spec.get("files") or []:
+        stage_rel = file_spec.get("stage")
+        dest = file_spec.get("path")
+        if not isinstance(stage_rel, str) or not isinstance(dest, str) or not dest.startswith("/") or ".." in Path(dest).parts:
+            raise BuildError(f"invalid file entry in dependency {dep_name!r}")
+        src_path = staging / stage_rel
+        if not src_path.is_file():
+            raise BuildError(f"missing staged file {src_path} for dependency {dep_name!r}")
+        data = src_path.read_bytes()
+        if _sha256_bytes(data) != file_spec.get("sha256"):
+            raise BuildError(f"staged file digest mismatch for {dep_name!r}:{dest}")
+        mode = int(file_spec.get("mode", "0644"), 8)
+        tar_inputs.append((dest.lstrip("/"), data, mode))
+    tar_bytes = _build_output_archive(tar_inputs)
+    actual_digest = _sha256_bytes(tar_bytes)
+    if actual_digest != expected_digest:
+        raise BuildError(
+            f"dependency archive digest mismatch for {dep_name!r}: "
+            f"computed {actual_digest}, locked {expected_digest}"
+        )
+    return tar_bytes
+
+
+def _find_dep_tar(
+    dep: dict[str, str],
+    *,
+    sdk: dict[str, Any],
+    deps_dirs: list[Path],
+) -> bytes:
+    dep_name = dep["name"]
+    package = dep["package"]
+    expected_digest = dep["digest"]
+    for base in deps_dirs:
+        cand_candidates = [base / package, base]
+        for cand_dir in cand_candidates:
+            if (cand_dir / "candidate.json").is_file():
+                cand = _read_json(cand_dir / "candidate.json", f"dependency candidate {dep_name}")
+                if isinstance(cand, dict) and dep_name in (cand.get("outputs") or {}):
+                    return _load_dep_tar_from_candidate(
+                        cand_dir,
+                        dep_name=dep_name,
+                        sdk=sdk,
+                        expected_digest=expected_digest,
+                    )
+        for obj_path in (base / "objects" / "sha256" / expected_digest, base / expected_digest):
+            if obj_path.is_file():
+                tar_bytes = obj_path.read_bytes()
+                actual_digest = _sha256_bytes(tar_bytes)
+                if actual_digest != expected_digest:
+                    raise BuildError(
+                        f"dependency object digest mismatch for {dep_name!r}: "
+                        f"got {actual_digest}, locked {expected_digest}"
+                    )
+                return tar_bytes
+    raise BuildError(
+        f"missing target dependency {dep_name!r} (package={package}, digest={expected_digest})"
+    )
+
+
+def _extract_dep_tar(
+    tar_bytes: bytes,
+    deps_root: Path,
+    *,
+    dep_name: str,
+    target_machine: int,
+    host_machine: int,
+) -> None:
+    try:
+        with tarfile.open(fileobj=io.BytesIO(tar_bytes), mode="r:") as tar:
+            for member in tar.getmembers():
+                if not member.isfile():
+                    raise BuildError(
+                        f"dependency {dep_name!r} contains non-regular member: {member.name}"
+                    )
+                if member.name.startswith("/") or "\\" in member.name or ".." in Path(member.name).parts:
+                    raise BuildError(
+                        f"dependency {dep_name!r} member escapes root: {member.name}"
+                    )
+                source = tar.extractfile(member)
+                if source is None:
+                    raise BuildError(f"cannot read member {member.name} from dependency {dep_name!r}")
+                data = source.read()
+                validate_output_data(
+                    data,
+                    domain="target",
+                    target_machine=target_machine,
+                    host_machine=host_machine,
+                    what=f"dependency {dep_name}:{member.name}",
+                )
+                dest = deps_root / member.name
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                dest.write_bytes(data)
+                os.chmod(dest, member.mode & 0o777 or 0o644)
+    except tarfile.TarError as exc:
+        raise BuildError(f"invalid dependency archive for {dep_name!r}: {exc}") from exc
+
+
+def materialize_target_deps(
+    *,
+    recipe: dict[str, Any],
+    sdk: dict[str, Any],
+    deps_root: Path,
+    deps_dirs: list[Path],
+    target_machine: int,
+    host_machine: int,
+    dep_lock_path: Path | None = None,
+) -> dict[str, str]:
+    deps_root.mkdir(parents=True, exist_ok=True)
+    resolved = resolve_target_deps(recipe, sdk["profile"], dep_lock_path=dep_lock_path)
+    dep_digests: dict[str, str] = {}
+    for dep in resolved:
+        tar_bytes = _find_dep_tar(dep, sdk=sdk, deps_dirs=deps_dirs)
+        _extract_dep_tar(
+            tar_bytes,
+            deps_root,
+            dep_name=dep["name"],
+            target_machine=target_machine,
+            host_machine=host_machine,
+        )
+        dep_digests[dep["name"]] = dep["digest"]
+    return dep_digests
 
 
 def build_candidate(args: argparse.Namespace) -> dict[str, Any]:
@@ -515,6 +714,18 @@ def build_candidate(args: argparse.Namespace) -> dict[str, Any]:
         sdk_root = extract_sdk(sdk, temp_work / "sdk")
         cc, ar = resolve_toolchain(sdk, args.cc, args.ar)
         host_machine = _host_machine()
+        deps_dirs = [Path(p).resolve() for p in (getattr(args, "deps_dir", None) or [])]
+        dep_lock_path = Path(args.dep_lock).resolve() if getattr(args, "dep_lock", None) else None
+        deps_root = temp_work / "deps"
+        dep_digests = materialize_target_deps(
+            recipe=recipe,
+            sdk=sdk,
+            deps_root=deps_root,
+            deps_dirs=deps_dirs,
+            target_machine=arch["elf_machine"],
+            host_machine=host_machine,
+            dep_lock_path=dep_lock_path,
+        )
         has_host_output = any(
             spec.get("domain", "target") == "host" for spec in recipe["outputs"]
         )
@@ -545,6 +756,7 @@ def build_candidate(args: argparse.Namespace) -> dict[str, Any]:
             "-f",
             str(package_dir / "build.mk"),
             f"SDK_ROOT={sdk_root}",
+            f"DEPS_ROOT={deps_root}",
             f"SRC_DIR={src_dir}",
             f"OUT_DIR={out_dir}",
             f"CC={cc}",
@@ -654,6 +866,8 @@ def build_candidate(args: argparse.Namespace) -> dict[str, Any]:
             "toolchain": sdk["toolchain"],
             "outputs": outputs_manifest,
         }
+        if dep_digests:
+            candidate["dep_digests"] = dep_digests
         (temp_final / "candidate.json").write_text(
             json.dumps(candidate, indent=2, sort_keys=True) + "\n", encoding="utf-8"
         )
@@ -679,6 +893,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--ar", default=None)
     parser.add_argument("--host-cc", default=None)
     parser.add_argument("--host-ar", default=None)
+    parser.add_argument("--deps-dir", action="append", default=[], type=Path)
+    parser.add_argument("--dep-lock", default=None, type=Path)
     args = parser.parse_args(argv)
     try:
         result = build_candidate(args)
