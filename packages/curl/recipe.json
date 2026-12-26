@@ -1,0 +1,45 @@
+{
+  "name": "curl",
+  "version": "8.24.0",
+  "revision": 1,
+  "license": "curl",
+  "source_sha256": "fc2186817a3966cc99567da5d7284bcd5ed0538d654a634f666ebeeeebe4b174",
+  "sources": [
+    "source.json",
+    "recipe.json",
+    "build.mk",
+    "config/",
+    "patches/"
+  ],
+  "patches": [
+    {
+      "file": "patches/0001-os01-mprintf-no-quad-float.patch",
+      "sha256": "7531807ab5f008545107b3c86ff4d67e14c19b574fcc51e1eeeb25a05014363a"
+    }
+  ],
+  "build_requires": [
+    "host:clang",
+    "target:libc-dev"
+  ],
+  "outputs": [
+    {
+      "name": "curl",
+      "target": "curl.elf",
+      "requires": [
+        "libc-dev"
+      ],
+      "files": [
+        {
+          "from": "curl.elf",
+          "path": "/bin/curl",
+          "mode": "0755"
+        },
+        {
+          "from": "COPYING",
+          "path": "/usr/share/licenses/curl/COPYING",
+          "mode": "0644"
+        }
+      ]
+    }
+  ]
+}

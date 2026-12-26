@@ -1,4 +1,5 @@
 {
+  "curl": "curl",
   "sqlite3": "Public-Domain",
   "dte": "GPL-2.0-or-later",
   "mbedtls": "GPL-2.0-or-later",

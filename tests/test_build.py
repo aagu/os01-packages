@@ -200,6 +200,7 @@ class BuildFailureTests(unittest.TestCase):
 
 PACKAGE_SOURCES = (
     "sqlite3",
+    "curl",
     "dte",
     "mbedtls",
     "zstd",
@@ -274,6 +275,55 @@ class RecipeCoverageTests(unittest.TestCase):
             build_mod.validate_output_data(
                 target_archive, domain="host", target_machine=183, host_machine=62, what="hlib"
             )
+
+    def test_tar_source_allows_directories_but_rejects_links(self) -> None:
+        if str(ROOT) not in sys.path:
+            sys.path.insert(0, str(ROOT))
+        import build as build_mod  # noqa: E402
+
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td)
+            good = tmp / "good.tar"
+            with tarfile.open(good, "w") as tar:
+                directory = tarfile.TarInfo("pkg-1.0/lib")
+                directory.type = tarfile.DIRTYPE
+                directory.mode = 0o755
+                tar.addfile(directory)
+                data = b"int main(void) { return 0; }\n"
+                member = tarfile.TarInfo("pkg-1.0/lib/a.c")
+                member.size = len(data)
+                member.mode = 0o644
+                tar.addfile(member, io.BytesIO(data))
+            dest = tmp / "extracted"
+            build_mod._safe_extract_tar(good, dest)
+            self.assertEqual((dest / "pkg-1.0/lib/a.c").read_bytes(), b"int main(void) { return 0; }\n")
+
+            linked = tmp / "linked.tar"
+            with tarfile.open(linked, "w") as tar:
+                link = tarfile.TarInfo("pkg-1.0/link")
+                link.type = tarfile.SYMTYPE
+                link.linkname = "/etc/passwd"
+                tar.addfile(link)
+            with self.assertRaisesRegex(build_mod.BuildError, "unsupported member"):
+                build_mod._safe_extract_tar(linked, tmp / "linked-out")
+
+    def test_curl_recipe_declares_http_only_static_cli(self) -> None:
+        if str(ROOT) not in sys.path:
+            sys.path.insert(0, str(ROOT))
+        import build as build_mod  # noqa: E402
+
+        package_dir, recipe, _source = build_mod.load_recipe(ROOT / "packages", "curl")
+        self.assertEqual(recipe["version"], "8.24.0")
+        self.assertEqual([out["name"] for out in recipe["outputs"]], ["curl"])
+        files = {spec["path"]: spec for spec in recipe["outputs"][0]["files"]}
+        self.assertEqual(files["/bin/curl"]["mode"], "0755")
+        flags = (package_dir / "config" / "curl-configure.flags").read_text(encoding="utf-8")
+        for required in ("--disable-shared", "--enable-static", "--without-ssl", "--disable-ipv6", "--disable-threaded-resolver"):
+            self.assertIn(required, flags)
+        self.assertIn("--disable-ftp", flags)
+        build_mk = (package_dir / "build.mk").read_text(encoding="utf-8")
+        self.assertIn("-static-pie", build_mk)
+        self.assertIn("--no-dynamic-linker", build_mk)
 
     def test_domain_swapped_output_build_is_rejected(self) -> None:
         if str(ROOT) not in sys.path:

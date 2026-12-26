@@ -70,6 +70,33 @@ def _source_digest(package_dir: Path) -> str:
     return _sha256_bytes(_canonical_json(src))
 
 
+def _resolve_recipe_dep_digests(package_dir: Path, profile: str) -> dict[str, str]:
+    recipe_path = package_dir / "recipe.json"
+    if not recipe_path.is_file():
+        return {}
+    recipe = json.loads(recipe_path.read_text(encoding="utf-8"))
+    raw_deps = recipe.get("target_deps") or {}
+    if not raw_deps:
+        return {}
+    if not isinstance(raw_deps, dict):
+        raise PkgCacheError(f"target_deps must be an object in {recipe_path}")
+    resolved: dict[str, str] = {}
+    for dep_name in sorted(raw_deps):
+        spec = raw_deps[dep_name]
+        digests = (spec or {}).get("digests") or {}
+        if profile not in digests:
+            raise PkgCacheError(
+                f"target dependency {dep_name!r} in {recipe_path} missing digest for profile {profile!r}"
+            )
+        digest = digests[profile]
+        if not isinstance(digest, str) or len(digest) != 64:
+            raise PkgCacheError(
+                f"target dependency {dep_name!r} in {recipe_path} has invalid sha256 digest {digest!r}"
+            )
+        resolved[dep_name] = digest
+    return resolved
+
+
 def compute_input_key(
     *,
     package: str,
@@ -79,8 +106,9 @@ def compute_input_key(
     target: str,
     abi: str,
     platform: str,
+    dep_digests: dict[str, str] | None = None,
 ) -> str:
-    payload = {
+    payload: dict[str, Any] = {
         "format": 1,
         "package": package,
         "recipe_digest": recipe_digest,
@@ -90,6 +118,8 @@ def compute_input_key(
         "abi": abi,
         "platform": platform,
     }
+    if dep_digests:
+        payload["dep_digests"] = dict(sorted(dep_digests.items()))
     return _sha256_bytes(_canonical_json(payload))
 
 
@@ -99,12 +129,18 @@ def compute_package_input(
     package: str,
     sdk: dict[str, Any],
     platform: str,
-) -> dict[str, str]:
+    dep_digests: dict[str, str] | None = None,
+) -> dict[str, Any]:
     pkg_dir = (packages_root / package).resolve()
     if not pkg_dir.is_dir():
         raise PkgCacheError(f"package directory not found: {pkg_dir}")
     recipe_digest = export_mod.export_digest(pkg_dir)
     source_digest = _source_digest(pkg_dir)
+    resolved_deps = (
+        dict(sorted(dep_digests.items()))
+        if dep_digests is not None
+        else _resolve_recipe_dep_digests(pkg_dir, sdk["profile"])
+    )
     input_key = compute_input_key(
         package=package,
         recipe_digest=recipe_digest,
@@ -113,8 +149,9 @@ def compute_package_input(
         target=sdk["target"],
         abi=sdk["abi"],
         platform=platform,
+        dep_digests=resolved_deps,
     )
-    return {
+    info: dict[str, Any] = {
         "package": package,
         "profile": sdk["profile"],
         "target": sdk["target"],
@@ -125,6 +162,9 @@ def compute_package_input(
         "source_digest": source_digest,
         "input_key": input_key,
     }
+    if resolved_deps:
+        info["dep_digests"] = resolved_deps
+    return info
 
 
 def build_output_tar(staging_root: Path, output_name: str, files: list[dict[str, Any]]) -> bytes:
@@ -198,6 +238,7 @@ def check_cache_hit(
     platform: str,
     base_url: str,
     prefix: str = "pkg-cache",
+    dep_digests: dict[str, str] | None = None,
 ) -> tuple[bool, dict[str, Any]]:
     """Return (hit, record_or_info). Verifies by-key record and every output object."""
     info = compute_package_input(
@@ -205,6 +246,7 @@ def check_cache_hit(
         package=package,
         sdk=sdk,
         platform=platform,
+        dep_digests=dep_digests,
     )
     clean = prefix.strip("/")
     key_obj = f"{clean}/by-key/{info['profile']}/{package}/{info['input_key']}.json"
@@ -217,12 +259,14 @@ def check_cache_hit(
     except (UnicodeDecodeError, json.JSONDecodeError) as exc:
         return False, {"status": "miss", "reason": f"corrupt by-key json: {exc}", **info}
 
+    expected_deps = info.get("dep_digests")
     if (
         record.get("format") != 1
         or record.get("input_key") != info["input_key"]
         or record.get("sdk_sha256") != info["sdk_sha256"]
         or record.get("recipe_digest") != info["recipe_digest"]
         or record.get("source_digest") != info["source_digest"]
+        or (expected_deps and record.get("dep_digests") != expected_deps)
     ):
         return False, {"status": "miss", "reason": "by-key metadata mismatch", **info}
 
@@ -374,6 +418,8 @@ def publish_package(
     sdk = cand["sdk"]
     staging = candidate_dir / "staging"
     src_digest = _source_digest(packages_root / package)
+    dep_digests_raw = cand.get("dep_digests") or {}
+    dep_digests = dict(sorted(dep_digests_raw.items())) if dep_digests_raw else {}
     input_key = compute_input_key(
         package=package,
         recipe_digest=cand["recipe_digest"],
@@ -382,6 +428,7 @@ def publish_package(
         target=sdk["target"],
         abi=sdk["abi"],
         platform=platform,
+        dep_digests=dep_digests,
     )
 
     clean = prefix.strip("/")
@@ -437,6 +484,8 @@ def publish_package(
         "input_key": input_key,
         "outputs": outputs_meta,
     }
+    if dep_digests:
+        record["dep_digests"] = dep_digests
     record_bytes = (json.dumps(record, indent=2, sort_keys=True) + "\n").encode("utf-8")
     key_obj = f"{clean}/by-key/{sdk['profile']}/{package}/{input_key}.json"
     if dry_run:

@@ -1,0 +1,13 @@
+--- a/curl-8.24.0/lib/mprintf.c
++++ b/curl-8.24.0/lib/mprintf.c
+@@ -639,7 +639,9 @@
+       break;
+ 
+     case MTYPE_LONGDOUBLE:
+-      iptr->val.dnum = (double)va_arg(arglist, long double);
++      /* OS01 minimal SDK has no quad-float conversion runtime builtin. */
++      (void)va_arg(arglist, long double);
++      iptr->val.dnum = 0.0;
+       break;
+ 
+     default:

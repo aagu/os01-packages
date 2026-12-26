@@ -138,6 +138,32 @@ def _validate_outputs(recipe: dict[str, Any]) -> None:
                 raise ExportError(f"output {name!r} has invalid destination path {dest!r}")
 
 
+def _validate_target_deps(recipe: dict[str, Any]) -> None:
+    target_deps = recipe.get("target_deps")
+    if target_deps is None:
+        return
+    if not isinstance(target_deps, dict):
+        raise ExportError("target_deps must be an object")
+    for dep_name, spec in target_deps.items():
+        if not isinstance(dep_name, str) or not dep_name.strip() or "/" in dep_name or ".." in dep_name:
+            raise ExportError(f"target_deps key {dep_name!r} is invalid")
+        if not isinstance(spec, dict):
+            raise ExportError(f"target_deps[{dep_name!r}] must be an object")
+        pkg = spec.get("package")
+        if not isinstance(pkg, str) or not pkg.strip() or "/" in pkg or ".." in pkg:
+            raise ExportError(f"target_deps[{dep_name!r}].package is invalid")
+        digests = spec.get("digests")
+        if not isinstance(digests, dict) or not digests:
+            raise ExportError(f"target_deps[{dep_name!r}].digests must be a non-empty object")
+        for profile, digest in digests.items():
+            if not isinstance(profile, str) or not profile.strip():
+                raise ExportError(f"target_deps[{dep_name!r}].digests has invalid profile {profile!r}")
+            if not isinstance(digest, str) or not SHA_RE.fullmatch(digest):
+                raise ExportError(
+                    f"target_deps[{dep_name!r}].digests[{profile!r}] must be a 64-hex sha256"
+                )
+
+
 def _validate_recipe(package_dir: Path, recipe: Any) -> dict[str, Any]:
     if not isinstance(recipe, dict):
         raise ExportError("recipe.json must be an object")
@@ -159,6 +185,7 @@ def _validate_recipe(package_dir: Path, recipe: Any) -> dict[str, Any]:
     _validate_source_json(package_dir, recipe)
     _validate_patches(package_dir, recipe)
     _validate_outputs(recipe)
+    _validate_target_deps(recipe)
     return recipe
 
 

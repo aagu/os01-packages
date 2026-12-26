@@ -1,0 +1,17 @@
+# OS01 CURL-3: HTTP/1.1 only, IPv4 literal/name via libc getaddrinfo, no TLS/async DNS.
+--disable-shared --enable-static --disable-dependency-tracking
+--disable-manual --disable-docs --disable-libcurl-option
+--disable-ares --disable-ipv6 --disable-threaded-resolver
+--without-ssl --without-zlib --without-brotli --without-zstd
+--without-libpsl --without-libidn2 --without-nghttp2 --without-ngtcp2
+--without-nghttp3 --without-quiche --without-libuv --without-libgsasl
+--without-libssh2 --without-libssh --without-ldap --without-winidn
+--without-apple-idn --without-ca-bundle --without-ca-path --without-ca-embed
+--without-ca-fallback --without-default-ssl-backend
+--disable-ftp --disable-file --disable-ipfs --disable-ldap --disable-ldaps
+--disable-rtsp --disable-dict --disable-telnet --disable-tftp --disable-pop3
+--disable-imap --disable-smtp --disable-gopher --disable-mqtt
+--disable-websockets --disable-httpsrr --disable-ech --disable-alt-svc
+--disable-hsts --disable-aws --disable-httpsig --disable-kerberos-auth
+--disable-negotiate-auth --disable-digest-auth --disable-netrc
+--disable-unix-sockets --disable-mime --disable-form-api
