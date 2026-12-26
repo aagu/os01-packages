@@ -195,13 +195,63 @@ jobs:
         env:
           SDK: ${{ steps.sdk.outputs.path }}
           PROFILE: ${{ matrix.profile }}
+          GCS_BUCKET: ${{ vars.GCS_CANDIDATES_BUCKET || 'craton-repo' }}
+          TO_BUILD: ${{ steps.plan.outputs.to_build }}
         run: |
           set -euo pipefail
-          for name in ${{ steps.plan.outputs.to_build }}; do
+          ordered="$(python3 - <<'PY'
+          import json, os
+          from pathlib import Path
+          to_build = os.environ["TO_BUILD"].split()
+          pending = set(to_build)
+          order, visiting = [], set()
+          def visit(name):
+              if name in order or name not in pending:
+                  return
+              if name in visiting:
+                  raise SystemExit(f"dependency cycle involving {name}")
+              visiting.add(name)
+              recipe = json.loads((Path("packages") / name / "recipe.json").read_text())
+              for dep in (recipe.get("target_deps") or {}).values():
+                  visit(dep["package"])
+              visiting.remove(name)
+              order.append(name)
+          for n in to_build:
+              visit(n)
+          print(" ".join(order))
+          PY
+          )"
+          mkdir -p build/dep-objects/objects/sha256 "build/candidates/$PROFILE"
+          for name in $ordered; do
+            python3 - "$name" "$PROFILE" "$GCS_BUCKET" <<'PY'
+          import hashlib, json, sys, urllib.request
+          from pathlib import Path
+          name, profile, bucket = sys.argv[1:4]
+          recipe = json.loads((Path("packages") / name / "recipe.json").read_text())
+          for dep_name, spec in (recipe.get("target_deps") or {}).items():
+              pkg = spec["package"]
+              digest = spec["digests"].get(profile)
+              if not digest:
+                  continue
+              cand = Path("build/candidates") / profile / pkg / "candidate.json"
+              if cand.is_file():
+                  continue
+              obj = Path("build/dep-objects/objects/sha256") / digest
+              if not obj.is_file():
+                  url = f"https://storage.googleapis.com/{bucket}/pkg-cache/objects/sha256/{digest}"
+                  print(f"Fetching locked dep {dep_name} ({digest[:12]}) from GCS")
+                  urllib.request.urlretrieve(url, obj)
+              actual = hashlib.sha256(obj.read_bytes()).hexdigest()
+              if actual != digest:
+                  obj.unlink(missing_ok=True)
+                  raise SystemExit(f"dep {dep_name} digest mismatch: {actual} != {digest}")
+          PY
             python3 build.py \
               --sdk "$SDK" \
               --package "$name" \
               --sources-dir build/sources \
+              --deps-dir "build/candidates/$PROFILE" \
+              --deps-dir build/dep-objects \
               --output-dir "build/candidates/$PROFILE/$name"
           done
 
