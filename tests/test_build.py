@@ -136,6 +136,43 @@ def make_patch_failure_package(root: Path) -> tuple[Path, Path]:
 
 
 class BuildFailureTests(unittest.TestCase):
+    def test_noarch_validate_output_data_rejects_elf_and_archive(self) -> None:
+        sys.path.insert(0, str(ROOT))
+        import build  # noqa: E402
+
+        # Plain data and non-ELF binary assets are accepted in noarch outputs.
+        build.validate_output_data(
+            b"-----BEGIN CERTIFICATE-----\n",
+            domain="noarch",
+            target_machine=62,
+            host_machine=62,
+            what="output ca-certificates:/etc/ssl/certs/ca-certificates.crt",
+        )
+        build.validate_output_data(
+            b"\x89PNG\r\n\x1a\nfake-png",
+            domain="noarch",
+            target_machine=62,
+            host_machine=62,
+            what="output assets:/usr/share/icon.png",
+        )
+        # ELF binaries and static archives are rejected in noarch outputs.
+        with self.assertRaisesRegex(build.BuildError, "noarch output .* must not contain ELF"):
+            build.validate_output_data(
+                b"\x7fELF" + b"\x00" * 20,
+                domain="noarch",
+                target_machine=62,
+                host_machine=62,
+                what="output bad:/usr/bin/foo",
+            )
+        with self.assertRaisesRegex(build.BuildError, "noarch output .* must not contain ELF"):
+            build.validate_output_data(
+                b"!<arch>\nfake-archive",
+                domain="noarch",
+                target_machine=62,
+                host_machine=62,
+                what="output bad:/usr/lib/libfoo.a",
+            )
+
     def _run(self, *args: str) -> subprocess.CompletedProcess:
         return subprocess.run(
             [sys.executable, str(BUILD), *args],

@@ -143,7 +143,13 @@ def validate_output_data(
     host_machine: int,
     what: str,
 ) -> None:
-    """Reject host archives in target outputs and vice versa."""
+    """Reject host archives in target outputs, vice versa, and binaries in noarch outputs."""
+    if domain == "noarch":
+        if data[:4] == b"\x7fELF" or data.startswith(b"!<arch>\n"):
+            raise BuildError(
+                f"noarch output {what} must not contain ELF binaries or static archives"
+            )
+        return
     expected = host_machine if domain == "host" else target_machine
     if data[:4] == b"\x7fELF":
         actual = _elf_machine(data, what)
@@ -581,7 +587,7 @@ def _load_dep_tar_from_candidate(
     if dep_name not in outputs:
         raise BuildError(f"dependency candidate {cand_dir} does not contain output {dep_name!r}")
     out_spec = outputs[dep_name]
-    if out_spec.get("domain", "target") != "target":
+    if out_spec.get("domain", "target") not in ("target", "noarch"):
         raise BuildError(
             f"wrong domain for target dependency {dep_name!r}: got {out_spec.get('domain')!r}"
         )

@@ -15,7 +15,7 @@
     {
       "name": "ca-certificates",
       "target": "ca-certificates",
-      "domain": "target",
+      "domain": "noarch",
       "requires": [],
       "files": [
         {

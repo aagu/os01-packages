@@ -19,6 +19,9 @@ SHA_RE = re.compile(r"^[0-9a-f]{64}$")
 PATCH_RE = re.compile(r"^(\d+)-")
 
 
+OUTPUT_DOMAINS = ("target", "host", "noarch")
+
+
 class ExportError(ValueError):
     pass
 
@@ -127,7 +130,7 @@ def _validate_outputs(recipe: dict[str, Any]) -> None:
         if not isinstance(files, list) or not files:
             raise ExportError(f"output {name!r} must declare files")
         domain = out.get("domain", "target")
-        if domain not in ("target", "host"):
+        if domain not in OUTPUT_DOMAINS:
             raise ExportError(f"output {name!r} has invalid domain {domain!r}")
         for spec in files:
             if not isinstance(spec, dict):

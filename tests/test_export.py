@@ -86,5 +86,19 @@ class PackageExportTests(unittest.TestCase):
                     self.assertIn("config/include/sqlite3_os01_compat.h", names)
 
 
+    def test_noarch_domain_export_and_invalid_domain_rejected(self) -> None:
+        ca_dir = self.packages / "ca-certificates"
+        shutil.copytree(ROOT / "packages" / "ca-certificates", ca_dir)
+        out_tar = self.base / "ca-certificates.tar"
+        digest = export.export_package(ca_dir, out_tar)
+        self.assertEqual(len(digest), 64)
+        self._mutate_recipe(
+            "ca-certificates",
+            lambda d: d["outputs"][0].update({"domain": "bogus"}),
+        )
+        with self.assertRaisesRegex(export.ExportError, "invalid domain"):
+            export.export_package(ca_dir, self.base / "ca-certificates-bad.tar")
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
