@@ -404,7 +404,26 @@ def prepare_source(
     source_root = work / "source"
     source_root.mkdir(parents=True, exist_ok=True)
 
-    if kind == "archive":
+    if kind == "file":
+        expected_sha = src.get("sha256")
+        if not isinstance(expected_sha, str) or len(expected_sha) != 64:
+            raise BuildError("file source missing sha256")
+        raw_file: Path | None = None
+        if source_dir is not None:
+            if source_dir.is_file():
+                raw_file = source_dir
+            else:
+                raise BuildError("--source-dir for a file package must point to the file")
+        else:
+            raw_file = _find_archive(sources_dir, str(src.get("url", "")), expected_sha)
+        actual_sha = _sha256_file(raw_file)
+        if actual_sha != expected_sha:
+            raise BuildError(
+                f"source file digest mismatch for {name}: expected {expected_sha}, got {actual_sha}"
+            )
+        dest_name = Path(urlparse(str(src.get("url", ""))).path).name or raw_file.name
+        shutil.copy2(raw_file, source_root / dest_name)
+    elif kind == "archive":
         expected_sha = src.get("sha256")
         if not isinstance(expected_sha, str) or len(expected_sha) != 64:
             raise BuildError("archive source missing sha256")

@@ -307,23 +307,32 @@ class RecipeCoverageTests(unittest.TestCase):
             with self.assertRaisesRegex(build_mod.BuildError, "unsupported member"):
                 build_mod._safe_extract_tar(linked, tmp / "linked-out")
 
-    def test_curl_recipe_declares_http_only_static_cli(self) -> None:
+    def test_curl_recipe_declares_mbedtls_static_cli(self) -> None:
         if str(ROOT) not in sys.path:
             sys.path.insert(0, str(ROOT))
         import build as build_mod  # noqa: E402
 
         package_dir, recipe, _source = build_mod.load_recipe(ROOT / "packages", "curl")
         self.assertEqual(recipe["version"], "8.24.0")
+        self.assertEqual(recipe["revision"], 2)
         self.assertEqual([out["name"] for out in recipe["outputs"]], ["curl"])
+        self.assertIn("mbedtls-dev", recipe["target_deps"])
         files = {spec["path"]: spec for spec in recipe["outputs"][0]["files"]}
         self.assertEqual(files["/bin/curl"]["mode"], "0755")
         flags = (package_dir / "config" / "curl-configure.flags").read_text(encoding="utf-8")
-        for required in ("--disable-shared", "--enable-static", "--without-ssl", "--disable-ipv6", "--disable-threaded-resolver"):
+        for required in (
+            "--disable-shared",
+            "--enable-static",
+            "--with-ca-bundle=/etc/ssl/certs/ca-certificates.crt",
+            "--disable-ipv6",
+            "--disable-threaded-resolver",
+        ):
             self.assertIn(required, flags)
         self.assertIn("--disable-ftp", flags)
         build_mk = (package_dir / "build.mk").read_text(encoding="utf-8")
         self.assertIn("-static-pie", build_mk)
         self.assertIn("--no-dynamic-linker", build_mk)
+        self.assertIn("--with-mbedtls=", build_mk)
 
     def test_domain_swapped_output_build_is_rejected(self) -> None:
         if str(ROOT) not in sys.path:

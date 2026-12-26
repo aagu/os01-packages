@@ -86,7 +86,7 @@ def main(argv: list[str] | None = None) -> int:
             package_dir = args.packages_root / name
             source = json.loads((package_dir / "source.json").read_text(encoding="utf-8"))
             src = source["source"]
-            if src["kind"] == "archive":
+            if src["kind"] in ("archive", "file"):
                 path = fetch_archive(src, args.out)
             elif src["kind"] == "git":
                 path = fetch_git(name, src, args.out)
