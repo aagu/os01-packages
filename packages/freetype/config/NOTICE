@@ -1,0 +1,8 @@
+OS01 uses FreeType 2.15.0 (https://freetype.org) for vector font
+loading, hinting, and grayscale anti-aliased rasterization.
+
+Portions of this software are copyright (C) 2026 The FreeType
+Project (www.freetype.org).  All rights reserved.
+
+Licensed under the FreeType License (FTL); see FTL.TXT in this
+directory for the complete license text.

@@ -1,0 +1,607 @@
+{
+  "name": "freetype",
+  "version": "2.15.0",
+  "revision": 1,
+  "source_sha256": "93cd47eb719c325107f2d3cf087d06299e944c3b48a40b55537302304dea1dd5",
+  "sources": [
+    "source.json",
+    "recipe.json",
+    "build.mk",
+    "export.py",
+    "config/"
+  ],
+  "patches": [],
+  "build_requires": [
+    "host:clang",
+    "target:libc-dev"
+  ],
+  "outputs": [
+    {
+      "name": "freetype-dev",
+      "target": "freetype-dev",
+      "domain": "target",
+      "requires": [
+        "libc-dev"
+      ],
+      "files": [
+        {
+          "from": "target/usr/lib/libfreetype.a",
+          "path": "/usr/lib/libfreetype.a",
+          "mode": "0644"
+        },
+        {
+          "from": "target/usr/share/licenses/freetype/FTL.TXT",
+          "path": "/usr/share/licenses/freetype/FTL.TXT",
+          "mode": "0644"
+        },
+        {
+          "from": "target/usr/share/licenses/freetype/NOTICE",
+          "path": "/usr/share/licenses/freetype/NOTICE",
+          "mode": "0644"
+        },
+        {
+          "from": "target/usr/include/freetype2/ft2build.h",
+          "path": "/usr/include/freetype2/ft2build.h",
+          "mode": "0644"
+        },
+        {
+          "from": "target/usr/include/freetype2/freetype/config/ftconfig.h",
+          "path": "/usr/include/freetype2/freetype/config/ftconfig.h",
+          "mode": "0644"
+        },
+        {
+          "from": "target/usr/include/freetype2/freetype/config/ftheader.h",
+          "path": "/usr/include/freetype2/freetype/config/ftheader.h",
+          "mode": "0644"
+        },
+        {
+          "from": "target/usr/include/freetype2/freetype/config/ftmodule.h",
+          "path": "/usr/include/freetype2/freetype/config/ftmodule.h",
+          "mode": "0644"
+        },
+        {
+          "from": "target/usr/include/freetype2/freetype/config/ftoption.h",
+          "path": "/usr/include/freetype2/freetype/config/ftoption.h",
+          "mode": "0644"
+        },
+        {
+          "from": "target/usr/include/freetype2/freetype/config/ftstdlib.h",
+          "path": "/usr/include/freetype2/freetype/config/ftstdlib.h",
+          "mode": "0644"
+        },
+        {
+          "from": "target/usr/include/freetype2/freetype/config/integer-types.h",
+          "path": "/usr/include/freetype2/freetype/config/integer-types.h",
+          "mode": "0644"
+        },
+        {
+          "from": "target/usr/include/freetype2/freetype/config/mac-support.h",
+          "path": "/usr/include/freetype2/freetype/config/mac-support.h",
+          "mode": "0644"
+        },
+        {
+          "from": "target/usr/include/freetype2/freetype/config/public-macros.h",
+          "path": "/usr/include/freetype2/freetype/config/public-macros.h",
+          "mode": "0644"
+        },
+        {
+          "from": "target/usr/include/freetype2/freetype/freetype.h",
+          "path": "/usr/include/freetype2/freetype/freetype.h",
+          "mode": "0644"
+        },
+        {
+          "from": "target/usr/include/freetype2/freetype/ftadvanc.h",
+          "path": "/usr/include/freetype2/freetype/ftadvanc.h",
+          "mode": "0644"
+        },
+        {
+          "from": "target/usr/include/freetype2/freetype/ftbbox.h",
+          "path": "/usr/include/freetype2/freetype/ftbbox.h",
+          "mode": "0644"
+        },
+        {
+          "from": "target/usr/include/freetype2/freetype/ftbdf.h",
+          "path": "/usr/include/freetype2/freetype/ftbdf.h",
+          "mode": "0644"
+        },
+        {
+          "from": "target/usr/include/freetype2/freetype/ftbitmap.h",
+          "path": "/usr/include/freetype2/freetype/ftbitmap.h",
+          "mode": "0644"
+        },
+        {
+          "from": "target/usr/include/freetype2/freetype/ftbzip2.h",
+          "path": "/usr/include/freetype2/freetype/ftbzip2.h",
+          "mode": "0644"
+        },
+        {
+          "from": "target/usr/include/freetype2/freetype/ftcache.h",
+          "path": "/usr/include/freetype2/freetype/ftcache.h",
+          "mode": "0644"
+        },
+        {
+          "from": "target/usr/include/freetype2/freetype/ftchapters.h",
+          "path": "/usr/include/freetype2/freetype/ftchapters.h",
+          "mode": "0644"
+        },
+        {
+          "from": "target/usr/include/freetype2/freetype/ftcid.h",
+          "path": "/usr/include/freetype2/freetype/ftcid.h",
+          "mode": "0644"
+        },
+        {
+          "from": "target/usr/include/freetype2/freetype/ftcolor.h",
+          "path": "/usr/include/freetype2/freetype/ftcolor.h",
+          "mode": "0644"
+        },
+        {
+          "from": "target/usr/include/freetype2/freetype/ftdriver.h",
+          "path": "/usr/include/freetype2/freetype/ftdriver.h",
+          "mode": "0644"
+        },
+        {
+          "from": "target/usr/include/freetype2/freetype/fterrdef.h",
+          "path": "/usr/include/freetype2/freetype/fterrdef.h",
+          "mode": "0644"
+        },
+        {
+          "from": "target/usr/include/freetype2/freetype/fterrors.h",
+          "path": "/usr/include/freetype2/freetype/fterrors.h",
+          "mode": "0644"
+        },
+        {
+          "from": "target/usr/include/freetype2/freetype/ftfntfmt.h",
+          "path": "/usr/include/freetype2/freetype/ftfntfmt.h",
+          "mode": "0644"
+        },
+        {
+          "from": "target/usr/include/freetype2/freetype/ftgasp.h",
+          "path": "/usr/include/freetype2/freetype/ftgasp.h",
+          "mode": "0644"
+        },
+        {
+          "from": "target/usr/include/freetype2/freetype/ftglyph.h",
+          "path": "/usr/include/freetype2/freetype/ftglyph.h",
+          "mode": "0644"
+        },
+        {
+          "from": "target/usr/include/freetype2/freetype/ftgxval.h",
+          "path": "/usr/include/freetype2/freetype/ftgxval.h",
+          "mode": "0644"
+        },
+        {
+          "from": "target/usr/include/freetype2/freetype/ftgzip.h",
+          "path": "/usr/include/freetype2/freetype/ftgzip.h",
+          "mode": "0644"
+        },
+        {
+          "from": "target/usr/include/freetype2/freetype/ftimage.h",
+          "path": "/usr/include/freetype2/freetype/ftimage.h",
+          "mode": "0644"
+        },
+        {
+          "from": "target/usr/include/freetype2/freetype/ftincrem.h",
+          "path": "/usr/include/freetype2/freetype/ftincrem.h",
+          "mode": "0644"
+        },
+        {
+          "from": "target/usr/include/freetype2/freetype/ftlcdfil.h",
+          "path": "/usr/include/freetype2/freetype/ftlcdfil.h",
+          "mode": "0644"
+        },
+        {
+          "from": "target/usr/include/freetype2/freetype/ftlist.h",
+          "path": "/usr/include/freetype2/freetype/ftlist.h",
+          "mode": "0644"
+        },
+        {
+          "from": "target/usr/include/freetype2/freetype/ftlogging.h",
+          "path": "/usr/include/freetype2/freetype/ftlogging.h",
+          "mode": "0644"
+        },
+        {
+          "from": "target/usr/include/freetype2/freetype/ftlzw.h",
+          "path": "/usr/include/freetype2/freetype/ftlzw.h",
+          "mode": "0644"
+        },
+        {
+          "from": "target/usr/include/freetype2/freetype/ftmac.h",
+          "path": "/usr/include/freetype2/freetype/ftmac.h",
+          "mode": "0644"
+        },
+        {
+          "from": "target/usr/include/freetype2/freetype/ftmm.h",
+          "path": "/usr/include/freetype2/freetype/ftmm.h",
+          "mode": "0644"
+        },
+        {
+          "from": "target/usr/include/freetype2/freetype/ftmodapi.h",
+          "path": "/usr/include/freetype2/freetype/ftmodapi.h",
+          "mode": "0644"
+        },
+        {
+          "from": "target/usr/include/freetype2/freetype/ftmoderr.h",
+          "path": "/usr/include/freetype2/freetype/ftmoderr.h",
+          "mode": "0644"
+        },
+        {
+          "from": "target/usr/include/freetype2/freetype/ftotval.h",
+          "path": "/usr/include/freetype2/freetype/ftotval.h",
+          "mode": "0644"
+        },
+        {
+          "from": "target/usr/include/freetype2/freetype/ftoutln.h",
+          "path": "/usr/include/freetype2/freetype/ftoutln.h",
+          "mode": "0644"
+        },
+        {
+          "from": "target/usr/include/freetype2/freetype/ftparams.h",
+          "path": "/usr/include/freetype2/freetype/ftparams.h",
+          "mode": "0644"
+        },
+        {
+          "from": "target/usr/include/freetype2/freetype/ftpfr.h",
+          "path": "/usr/include/freetype2/freetype/ftpfr.h",
+          "mode": "0644"
+        },
+        {
+          "from": "target/usr/include/freetype2/freetype/ftrender.h",
+          "path": "/usr/include/freetype2/freetype/ftrender.h",
+          "mode": "0644"
+        },
+        {
+          "from": "target/usr/include/freetype2/freetype/ftsizes.h",
+          "path": "/usr/include/freetype2/freetype/ftsizes.h",
+          "mode": "0644"
+        },
+        {
+          "from": "target/usr/include/freetype2/freetype/ftsnames.h",
+          "path": "/usr/include/freetype2/freetype/ftsnames.h",
+          "mode": "0644"
+        },
+        {
+          "from": "target/usr/include/freetype2/freetype/ftstroke.h",
+          "path": "/usr/include/freetype2/freetype/ftstroke.h",
+          "mode": "0644"
+        },
+        {
+          "from": "target/usr/include/freetype2/freetype/ftsynth.h",
+          "path": "/usr/include/freetype2/freetype/ftsynth.h",
+          "mode": "0644"
+        },
+        {
+          "from": "target/usr/include/freetype2/freetype/ftsystem.h",
+          "path": "/usr/include/freetype2/freetype/ftsystem.h",
+          "mode": "0644"
+        },
+        {
+          "from": "target/usr/include/freetype2/freetype/fttrigon.h",
+          "path": "/usr/include/freetype2/freetype/fttrigon.h",
+          "mode": "0644"
+        },
+        {
+          "from": "target/usr/include/freetype2/freetype/fttypes.h",
+          "path": "/usr/include/freetype2/freetype/fttypes.h",
+          "mode": "0644"
+        },
+        {
+          "from": "target/usr/include/freetype2/freetype/ftwinfnt.h",
+          "path": "/usr/include/freetype2/freetype/ftwinfnt.h",
+          "mode": "0644"
+        },
+        {
+          "from": "target/usr/include/freetype2/freetype/otsvg.h",
+          "path": "/usr/include/freetype2/freetype/otsvg.h",
+          "mode": "0644"
+        },
+        {
+          "from": "target/usr/include/freetype2/freetype/t1tables.h",
+          "path": "/usr/include/freetype2/freetype/t1tables.h",
+          "mode": "0644"
+        },
+        {
+          "from": "target/usr/include/freetype2/freetype/ttnameid.h",
+          "path": "/usr/include/freetype2/freetype/ttnameid.h",
+          "mode": "0644"
+        },
+        {
+          "from": "target/usr/include/freetype2/freetype/tttables.h",
+          "path": "/usr/include/freetype2/freetype/tttables.h",
+          "mode": "0644"
+        },
+        {
+          "from": "target/usr/include/freetype2/freetype/tttags.h",
+          "path": "/usr/include/freetype2/freetype/tttags.h",
+          "mode": "0644"
+        }
+      ]
+    },
+    {
+      "name": "freetype-host",
+      "target": "freetype-host",
+      "domain": "host",
+      "files": [
+        {
+          "from": "host/usr/lib/libfreetype.a",
+          "path": "/usr/lib/libfreetype.a",
+          "mode": "0644"
+        },
+        {
+          "from": "host/usr/include/freetype2/ft2build.h",
+          "path": "/usr/include/freetype2/ft2build.h",
+          "mode": "0644"
+        },
+        {
+          "from": "host/usr/include/freetype2/freetype/config/ftconfig.h",
+          "path": "/usr/include/freetype2/freetype/config/ftconfig.h",
+          "mode": "0644"
+        },
+        {
+          "from": "host/usr/include/freetype2/freetype/config/ftheader.h",
+          "path": "/usr/include/freetype2/freetype/config/ftheader.h",
+          "mode": "0644"
+        },
+        {
+          "from": "host/usr/include/freetype2/freetype/config/ftmodule.h",
+          "path": "/usr/include/freetype2/freetype/config/ftmodule.h",
+          "mode": "0644"
+        },
+        {
+          "from": "host/usr/include/freetype2/freetype/config/ftoption.h",
+          "path": "/usr/include/freetype2/freetype/config/ftoption.h",
+          "mode": "0644"
+        },
+        {
+          "from": "host/usr/include/freetype2/freetype/config/ftstdlib.h",
+          "path": "/usr/include/freetype2/freetype/config/ftstdlib.h",
+          "mode": "0644"
+        },
+        {
+          "from": "host/usr/include/freetype2/freetype/config/integer-types.h",
+          "path": "/usr/include/freetype2/freetype/config/integer-types.h",
+          "mode": "0644"
+        },
+        {
+          "from": "host/usr/include/freetype2/freetype/config/mac-support.h",
+          "path": "/usr/include/freetype2/freetype/config/mac-support.h",
+          "mode": "0644"
+        },
+        {
+          "from": "host/usr/include/freetype2/freetype/config/public-macros.h",
+          "path": "/usr/include/freetype2/freetype/config/public-macros.h",
+          "mode": "0644"
+        },
+        {
+          "from": "host/usr/include/freetype2/freetype/freetype.h",
+          "path": "/usr/include/freetype2/freetype/freetype.h",
+          "mode": "0644"
+        },
+        {
+          "from": "host/usr/include/freetype2/freetype/ftadvanc.h",
+          "path": "/usr/include/freetype2/freetype/ftadvanc.h",
+          "mode": "0644"
+        },
+        {
+          "from": "host/usr/include/freetype2/freetype/ftbbox.h",
+          "path": "/usr/include/freetype2/freetype/ftbbox.h",
+          "mode": "0644"
+        },
+        {
+          "from": "host/usr/include/freetype2/freetype/ftbdf.h",
+          "path": "/usr/include/freetype2/freetype/ftbdf.h",
+          "mode": "0644"
+        },
+        {
+          "from": "host/usr/include/freetype2/freetype/ftbitmap.h",
+          "path": "/usr/include/freetype2/freetype/ftbitmap.h",
+          "mode": "0644"
+        },
+        {
+          "from": "host/usr/include/freetype2/freetype/ftbzip2.h",
+          "path": "/usr/include/freetype2/freetype/ftbzip2.h",
+          "mode": "0644"
+        },
+        {
+          "from": "host/usr/include/freetype2/freetype/ftcache.h",
+          "path": "/usr/include/freetype2/freetype/ftcache.h",
+          "mode": "0644"
+        },
+        {
+          "from": "host/usr/include/freetype2/freetype/ftchapters.h",
+          "path": "/usr/include/freetype2/freetype/ftchapters.h",
+          "mode": "0644"
+        },
+        {
+          "from": "host/usr/include/freetype2/freetype/ftcid.h",
+          "path": "/usr/include/freetype2/freetype/ftcid.h",
+          "mode": "0644"
+        },
+        {
+          "from": "host/usr/include/freetype2/freetype/ftcolor.h",
+          "path": "/usr/include/freetype2/freetype/ftcolor.h",
+          "mode": "0644"
+        },
+        {
+          "from": "host/usr/include/freetype2/freetype/ftdriver.h",
+          "path": "/usr/include/freetype2/freetype/ftdriver.h",
+          "mode": "0644"
+        },
+        {
+          "from": "host/usr/include/freetype2/freetype/fterrdef.h",
+          "path": "/usr/include/freetype2/freetype/fterrdef.h",
+          "mode": "0644"
+        },
+        {
+          "from": "host/usr/include/freetype2/freetype/fterrors.h",
+          "path": "/usr/include/freetype2/freetype/fterrors.h",
+          "mode": "0644"
+        },
+        {
+          "from": "host/usr/include/freetype2/freetype/ftfntfmt.h",
+          "path": "/usr/include/freetype2/freetype/ftfntfmt.h",
+          "mode": "0644"
+        },
+        {
+          "from": "host/usr/include/freetype2/freetype/ftgasp.h",
+          "path": "/usr/include/freetype2/freetype/ftgasp.h",
+          "mode": "0644"
+        },
+        {
+          "from": "host/usr/include/freetype2/freetype/ftglyph.h",
+          "path": "/usr/include/freetype2/freetype/ftglyph.h",
+          "mode": "0644"
+        },
+        {
+          "from": "host/usr/include/freetype2/freetype/ftgxval.h",
+          "path": "/usr/include/freetype2/freetype/ftgxval.h",
+          "mode": "0644"
+        },
+        {
+          "from": "host/usr/include/freetype2/freetype/ftgzip.h",
+          "path": "/usr/include/freetype2/freetype/ftgzip.h",
+          "mode": "0644"
+        },
+        {
+          "from": "host/usr/include/freetype2/freetype/ftimage.h",
+          "path": "/usr/include/freetype2/freetype/ftimage.h",
+          "mode": "0644"
+        },
+        {
+          "from": "host/usr/include/freetype2/freetype/ftincrem.h",
+          "path": "/usr/include/freetype2/freetype/ftincrem.h",
+          "mode": "0644"
+        },
+        {
+          "from": "host/usr/include/freetype2/freetype/ftlcdfil.h",
+          "path": "/usr/include/freetype2/freetype/ftlcdfil.h",
+          "mode": "0644"
+        },
+        {
+          "from": "host/usr/include/freetype2/freetype/ftlist.h",
+          "path": "/usr/include/freetype2/freetype/ftlist.h",
+          "mode": "0644"
+        },
+        {
+          "from": "host/usr/include/freetype2/freetype/ftlogging.h",
+          "path": "/usr/include/freetype2/freetype/ftlogging.h",
+          "mode": "0644"
+        },
+        {
+          "from": "host/usr/include/freetype2/freetype/ftlzw.h",
+          "path": "/usr/include/freetype2/freetype/ftlzw.h",
+          "mode": "0644"
+        },
+        {
+          "from": "host/usr/include/freetype2/freetype/ftmac.h",
+          "path": "/usr/include/freetype2/freetype/ftmac.h",
+          "mode": "0644"
+        },
+        {
+          "from": "host/usr/include/freetype2/freetype/ftmm.h",
+          "path": "/usr/include/freetype2/freetype/ftmm.h",
+          "mode": "0644"
+        },
+        {
+          "from": "host/usr/include/freetype2/freetype/ftmodapi.h",
+          "path": "/usr/include/freetype2/freetype/ftmodapi.h",
+          "mode": "0644"
+        },
+        {
+          "from": "host/usr/include/freetype2/freetype/ftmoderr.h",
+          "path": "/usr/include/freetype2/freetype/ftmoderr.h",
+          "mode": "0644"
+        },
+        {
+          "from": "host/usr/include/freetype2/freetype/ftotval.h",
+          "path": "/usr/include/freetype2/freetype/ftotval.h",
+          "mode": "0644"
+        },
+        {
+          "from": "host/usr/include/freetype2/freetype/ftoutln.h",
+          "path": "/usr/include/freetype2/freetype/ftoutln.h",
+          "mode": "0644"
+        },
+        {
+          "from": "host/usr/include/freetype2/freetype/ftparams.h",
+          "path": "/usr/include/freetype2/freetype/ftparams.h",
+          "mode": "0644"
+        },
+        {
+          "from": "host/usr/include/freetype2/freetype/ftpfr.h",
+          "path": "/usr/include/freetype2/freetype/ftpfr.h",
+          "mode": "0644"
+        },
+        {
+          "from": "host/usr/include/freetype2/freetype/ftrender.h",
+          "path": "/usr/include/freetype2/freetype/ftrender.h",
+          "mode": "0644"
+        },
+        {
+          "from": "host/usr/include/freetype2/freetype/ftsizes.h",
+          "path": "/usr/include/freetype2/freetype/ftsizes.h",
+          "mode": "0644"
+        },
+        {
+          "from": "host/usr/include/freetype2/freetype/ftsnames.h",
+          "path": "/usr/include/freetype2/freetype/ftsnames.h",
+          "mode": "0644"
+        },
+        {
+          "from": "host/usr/include/freetype2/freetype/ftstroke.h",
+          "path": "/usr/include/freetype2/freetype/ftstroke.h",
+          "mode": "0644"
+        },
+        {
+          "from": "host/usr/include/freetype2/freetype/ftsynth.h",
+          "path": "/usr/include/freetype2/freetype/ftsynth.h",
+          "mode": "0644"
+        },
+        {
+          "from": "host/usr/include/freetype2/freetype/ftsystem.h",
+          "path": "/usr/include/freetype2/freetype/ftsystem.h",
+          "mode": "0644"
+        },
+        {
+          "from": "host/usr/include/freetype2/freetype/fttrigon.h",
+          "path": "/usr/include/freetype2/freetype/fttrigon.h",
+          "mode": "0644"
+        },
+        {
+          "from": "host/usr/include/freetype2/freetype/fttypes.h",
+          "path": "/usr/include/freetype2/freetype/fttypes.h",
+          "mode": "0644"
+        },
+        {
+          "from": "host/usr/include/freetype2/freetype/ftwinfnt.h",
+          "path": "/usr/include/freetype2/freetype/ftwinfnt.h",
+          "mode": "0644"
+        },
+        {
+          "from": "host/usr/include/freetype2/freetype/otsvg.h",
+          "path": "/usr/include/freetype2/freetype/otsvg.h",
+          "mode": "0644"
+        },
+        {
+          "from": "host/usr/include/freetype2/freetype/t1tables.h",
+          "path": "/usr/include/freetype2/freetype/t1tables.h",
+          "mode": "0644"
+        },
+        {
+          "from": "host/usr/include/freetype2/freetype/ttnameid.h",
+          "path": "/usr/include/freetype2/freetype/ttnameid.h",
+          "mode": "0644"
+        },
+        {
+          "from": "host/usr/include/freetype2/freetype/tttables.h",
+          "path": "/usr/include/freetype2/freetype/tttables.h",
+          "mode": "0644"
+        },
+        {
+          "from": "host/usr/include/freetype2/freetype/tttags.h",
+          "path": "/usr/include/freetype2/freetype/tttags.h",
+          "mode": "0644"
+        }
+      ]
+    }
+  ]
+}

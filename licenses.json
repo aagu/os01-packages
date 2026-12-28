@@ -6,6 +6,7 @@
   "mbedtls": "GPL-2.0-or-later",
   "zstd": "BSD-3-Clause",
   "lz4": "BSD-2-Clause",
+  "freetype": "FTL",
   "zlib": "Zlib",
   "tinycc": "LGPL-2.1-or-later",
   "doomgeneric": "GPL-2.0-only",
