@@ -1,7 +1,7 @@
 {
   "name": "curl",
   "version": "8.24.0",
-  "revision": 2,
+  "revision": 3,
   "license": "curl",
   "source_sha256": "fc2186817a3966cc99567da5d7284bcd5ed0538d654a634f666ebeeeebe4b174",
   "sources": [
