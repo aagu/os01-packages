@@ -21,7 +21,7 @@ DTE_CFLAGS := \
 	-Wno-deprecated-declarations -Wno-unused-function -Wno-incompatible-pointer-types
 
 DTE_OBJS := $(patsubst %.c,$(OUT_DIR)/obj/%.o,$(DTE_SRCS)) \
-	$(OUT_DIR)/obj/os01/dte_regex.o $(OUT_DIR)/obj/os01/dte_os01_compat.o
+	$(OUT_DIR)/obj/os01/dte_os01_compat.o
 
 $(DTE_GENERATED_DIR)/feature.h: $(DTE_CONFIG_DIR)/feature.h
 	mkdir -p $(DTE_GENERATED_DIR)
@@ -40,9 +40,6 @@ $(DTE_OBJS): | $(DTE_GENERATED_DIR)/builtin-config.h $(DTE_GENERATED_DIR)/featur
 dte: $(OUT_DIR)/dte.elf
 
 $(OUT_DIR)/obj/%.o: $(SRC_DIR)/%.c
-	mkdir -p $(dir $@)
-	$(CC) $(DTE_CFLAGS) -c $< -o $@
-$(OUT_DIR)/obj/os01/dte_regex.o: $(DTE_CONFIG_DIR)/dte_regex.c
 	mkdir -p $(dir $@)
 	$(CC) $(DTE_CFLAGS) -c $< -o $@
 $(OUT_DIR)/obj/os01/dte_os01_compat.o: $(DTE_CONFIG_DIR)/dte_os01_compat.c
