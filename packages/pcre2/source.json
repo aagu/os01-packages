@@ -1,0 +1,9 @@
+{
+  "name": "pcre2",
+  "os01_path": "thirdpart/pcre2",
+  "source": {
+    "kind": "git",
+    "url": "https://github.com/PCRE2Project/pcre2.git",
+    "commit": "2dce7761b1831fd3f82a9c2bd5476259d945da4d"
+  }
+}

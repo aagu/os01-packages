@@ -1,0 +1,54 @@
+/* Static PCRE2 10.45 configuration for OS01 (8-bit library, Unicode enabled, JIT disabled). */
+#ifndef PCRE2_OS01_CONFIG_H
+#define PCRE2_OS01_CONFIG_H
+
+#define HAVE_INTTYPES_H 1
+#define HAVE_LIMITS_H 1
+#define HAVE_MEMMOVE 1
+#define HAVE_STDINT_H 1
+#define HAVE_STDIO_H 1
+#define HAVE_STDLIB_H 1
+#define HAVE_STRERROR 1
+#define HAVE_STRINGS_H 1
+#define HAVE_STRING_H 1
+#define HAVE_SYS_STAT_H 1
+#define HAVE_SYS_TYPES_H 1
+#define HAVE_UNISTD_H 1
+#define STDC_HEADERS 1
+
+#undef HAVE_BCOPY
+#undef HAVE_MEMFD_CREATE
+#undef HAVE_REALPATH
+#undef HAVE_SECURE_GETENV
+#undef HAVE_SYS_WAIT_H
+#undef HAVE_VISIBILITY
+
+#define SUPPORT_PCRE2_8 1
+#undef SUPPORT_PCRE2_16
+#undef SUPPORT_PCRE2_32
+#define SUPPORT_UNICODE 1
+#undef SUPPORT_JIT
+#undef SUPPORT_PCRE2GREP_JIT
+#undef SUPPORT_VALGRIND
+
+#define HEAP_LIMIT 20000000
+#define LINK_SIZE 2
+#define MATCH_LIMIT 10000000
+#define MATCH_LIMIT_DEPTH MATCH_LIMIT
+#define MAX_NAME_COUNT 10000
+#define MAX_NAME_SIZE 128
+#define MAX_VARLOOKBEHIND 255
+#define NEWLINE_DEFAULT 2
+#define PARENS_NEST_LIMIT 250
+#define PCRE2_EXPORT
+
+#define PACKAGE "pcre2"
+#define PACKAGE_BUGREPORT ""
+#define PACKAGE_NAME "PCRE2"
+#define PACKAGE_STRING "PCRE2 10.45"
+#define PACKAGE_TARNAME "pcre2"
+#define PACKAGE_URL ""
+#define PACKAGE_VERSION "10.45"
+#define VERSION "10.45"
+
+#endif /* PCRE2_OS01_CONFIG_H */
