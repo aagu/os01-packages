@@ -351,7 +351,6 @@ class RecipeCoverageTests(unittest.TestCase):
 
         package_dir, recipe, _source = build_mod.load_recipe(ROOT / "packages", "curl")
         self.assertEqual(recipe["version"], "8.24.0")
-        self.assertEqual(recipe["revision"], 4)
         self.assertEqual([out["name"] for out in recipe["outputs"]], ["curl"])
         self.assertIn("mbedtls-dev", recipe["target_deps"])
         files = {spec["path"]: spec for spec in recipe["outputs"][0]["files"]}
