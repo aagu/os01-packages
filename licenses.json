@@ -1,6 +1,8 @@
 {
+  "ag": "Apache-2.0",
   "ca-certificates": "MPL-2.0",
   "curl": "curl",
+  "pcre2": "BSD-3-Clause",
   "sqlite3": "Public-Domain",
   "dte": "GPL-2.0-or-later",
   "mbedtls": "GPL-2.0-or-later",

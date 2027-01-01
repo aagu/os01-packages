@@ -1,0 +1,57 @@
+{
+  "name": "ag",
+  "version": "3.0.0",
+  "revision": 1,
+  "license": "Apache-2.0",
+  "sources": [
+    "source.json",
+    "recipe.json",
+    "build.mk",
+    "export.py",
+    "config/",
+    "patches/"
+  ],
+  "patches": [
+    {
+      "file": "patches/0001-os01-disable-avx2.patch",
+      "sha256": "628baa91810c3a9aaef40b32881bce24aac006f07bc8e32bd802d20cc20aa794"
+    }
+  ],
+  "build_requires": [
+    "host:clang",
+    "target:libc-dev",
+    "target:pcre2-dev"
+  ],
+  "target_deps": {
+    "pcre2-dev": {
+      "package": "pcre2",
+      "digests": {
+        "x86_64-clang": "04828040ff5ee5191ab62bdce34c65a6d0711bbae8a9adf51e1f3af02b78dd90",
+        "aarch64-clang": "2807cf5afcf00bd319243e4ce8e4428eb641310df74bd4754c449dd1f8e6f2c5"
+      }
+    }
+  },
+  "outputs": [
+    {
+      "name": "ag",
+      "target": "ag.elf",
+      "domain": "target",
+      "requires": [
+        "libc-dev",
+        "pcre2-dev"
+      ],
+      "files": [
+        {
+          "from": "ag.elf",
+          "path": "/bin/ag",
+          "mode": "0755"
+        },
+        {
+          "from": "LICENSE",
+          "path": "/usr/share/licenses/ag/LICENSE",
+          "mode": "0644"
+        }
+      ]
+    }
+  ]
+}

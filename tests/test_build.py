@@ -236,6 +236,8 @@ class BuildFailureTests(unittest.TestCase):
 
 
 PACKAGE_SOURCES = (
+    "ag",
+    "pcre2",
     "sqlite3",
     "curl",
     "dte",
@@ -369,6 +371,28 @@ class RecipeCoverageTests(unittest.TestCase):
         self.assertIn("-static-pie", build_mk)
         self.assertIn("--no-dynamic-linker", build_mk)
         self.assertIn("--with-mbedtls=", build_mk)
+
+    def test_pcre2_and_ag_recipes_declare_dynamic_cli_and_target_dep(self) -> None:
+        if str(ROOT) not in sys.path:
+            sys.path.insert(0, str(ROOT))
+        import build as build_mod  # noqa: E402
+
+        pcre2_dir, pcre2_recipe, _ = build_mod.load_recipe(ROOT / "packages", "pcre2")
+        self.assertEqual([out["name"] for out in pcre2_recipe["outputs"]], ["pcre2-dev"])
+        pcre2_files = {spec["path"]: spec for spec in pcre2_recipe["outputs"][0]["files"]}
+        self.assertIn("/usr/lib/libpcre2-8.a", pcre2_files)
+        self.assertIn("/usr/include/pcre2.h", pcre2_files)
+        self.assertIn("SUPPORT_PCRE2_8", (pcre2_dir / "config" / "config.h").read_text(encoding="utf-8"))
+
+        ag_dir, ag_recipe, _ = build_mod.load_recipe(ROOT / "packages", "ag")
+        self.assertEqual([out["name"] for out in ag_recipe["outputs"]], ["ag"])
+        self.assertIn("pcre2-dev", ag_recipe["target_deps"])
+        ag_files = {spec["path"]: spec for spec in ag_recipe["outputs"][0]["files"]}
+        self.assertEqual(ag_files["/bin/ag"]["mode"], "0755")
+        ag_build_mk = (ag_dir / "build.mk").read_text(encoding="utf-8")
+        self.assertIn("user-dynamic.mk", ag_build_mk)
+        self.assertIn("OS01_DYNAMIC_LDFLAGS", ag_build_mk)
+        self.assertIn("libpcre2-8.a", ag_build_mk)
 
     def test_domain_swapped_output_build_is_rejected(self) -> None:
         if str(ROOT) not in sys.path:

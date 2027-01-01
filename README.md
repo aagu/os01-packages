@@ -4,15 +4,15 @@ OS01 用户态第三方软件的独立配方与增量构建仓库。每个包在
 
 ## 维护范围与边界
 
-本仓库维护 11 个第三方用户态/工具库配方，支持 `x86_64-unknown-none` 与 `aarch64-none-elf` 双架构隔离构建：
-`busybox`、`curl`、`doomgeneric`、`dropbear`、`dte`、`lz4`、`mbedtls`、`sqlite3`、`tinycc`、`zlib`、`zstd`。
+本仓库维护 13 个第三方用户态/工具库配方，支持 `x86_64-unknown-none` 与 `aarch64-none-elf` 双架构隔离构建：
+`ag`、`busybox`、`curl`、`doomgeneric`、`dropbear`、`dte`、`lz4`、`mbedtls`、`pcre2`、`sqlite3`、`tinycc`、`zlib`、`zstd`。
 
 - **本仓库负责**：校验上游来源、按单包输入键（`input_key`）增量构建、将不可变输出归档与单包构建记录发布到 GCS `pkg-cache/`，并更新 `pkg-cache/latest/<profile>.json`。
 - **OS01 主仓负责**：内核、引导器、原生程序、SDK 自动发布（`gs://craton-repo/sdk/<profile>/latest.json`）、按需回源预构建包、`make pkg-lock-sync` 锁同步、`.ospkg` 签名发布以及引用计数 GC。
 
 ## 目标程序链接
 
-BusyBox、Dropbear、dte、SQLite3 和 TinyCC 的交叉构建使用 OS01 SDK 的 `usr/lib/user-dynamic.mk`。最终链接用 `$(OS01_DYNAMIC_LDFLAGS)`、目标对象和 `-lc`，需要数学函数时追加 `-lm`。运行时由 `libc` 包提供 `/lib/ld.so`、`/lib/libc.so` 和 `/lib/libm.so`。构建这些配方时应使用包含该 Makefile 片段和两个共享库的 SDK。TinyCC 随包提供的目标系统开发环境使用静态归档。
+ag、BusyBox、Dropbear、dte、SQLite3 和 TinyCC 的交叉构建使用 OS01 SDK 的 `usr/lib/user-dynamic.mk`。最终链接用 `$(OS01_DYNAMIC_LDFLAGS)`、目标对象和 `-lc`，需要数学函数时追加 `-lm`。运行时由 `libc` 包提供 `/lib/ld.so`、`/lib/libc.so` 和 `/lib/libm.so`。构建这些配方时应使用包含该 Makefile 片段和两个共享库的 SDK。TinyCC 随包提供的目标系统开发环境使用静态归档。
 
 ## GCS 单包内容寻址布局
 
