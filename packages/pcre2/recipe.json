@@ -1,0 +1,45 @@
+{
+  "name": "pcre2",
+  "version": "10.45",
+  "revision": 1,
+  "license": "BSD-3-Clause",
+  "sources": [
+    "source.json",
+    "recipe.json",
+    "build.mk",
+    "export.py",
+    "config/"
+  ],
+  "patches": [],
+  "build_requires": [
+    "host:clang",
+    "target:libc-dev"
+  ],
+  "outputs": [
+    {
+      "name": "pcre2-dev",
+      "target": "pcre2-dev",
+      "domain": "target",
+      "requires": [
+        "libc-dev"
+      ],
+      "files": [
+        {
+          "from": "target/usr/lib/libpcre2-8.a",
+          "path": "/usr/lib/libpcre2-8.a",
+          "mode": "0644"
+        },
+        {
+          "from": "target/usr/include/pcre2.h",
+          "path": "/usr/include/pcre2.h",
+          "mode": "0644"
+        },
+        {
+          "from": "target/usr/share/licenses/pcre2/LICENCE.md",
+          "path": "/usr/share/licenses/pcre2/LICENCE.md",
+          "mode": "0644"
+        }
+      ]
+    }
+  ]
+}
