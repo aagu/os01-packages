@@ -1,0 +1,11 @@
+--- a/src/util.c
++++ b/src/util.c
+@@ -12,7 +12,7 @@
+ 
+ #if defined(__x86_64__) || defined(__i386__)
+ #define AG_HAVE_HASH_SEARCH 1
+-#if defined(__clang__) || __GNUC__ >= 5
++#if (defined(__clang__) || __GNUC__ >= 5) && !defined(__OS01__)
+ #include <immintrin.h>
+ #define AG_HAVE_AVX2_TARGET 1
+ #endif
