@@ -277,7 +277,8 @@ jobs:
             python3 pkg_cache.py publish-package \
               --candidate-dir "build/candidates/$PROFILE/$name" \
               --platform "$PLATFORM" \
-              --bucket "$GCS_BUCKET"
+              --bucket "$GCS_BUCKET" \
+              --repo-base-url "https://storage.googleapis.com/${GCS_BUCKET}"
           done
 
       - name: Update GCS pkg-cache latest pointer
