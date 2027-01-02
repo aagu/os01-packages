@@ -295,5 +295,231 @@ class PkgCacheTests(unittest.TestCase):
             self.assertEqual(ver_doc2["sdk_sha256"], "b" * 64)
 
 
+    def _make_mock_candidate(
+        self,
+        td: Path,
+        *,
+        package: str = "dte",
+        version: str = "1.11.1",
+        revision: int = 3,
+        payload: bytes = b"dte-bin-v1",
+    ) -> tuple[Path, str]:
+        cand_dir = td / f"cand-{package}-r{revision}-{hashlib.sha256(payload).hexdigest()[:8]}"
+        staging = cand_dir / "staging"
+        (staging / "bin").mkdir(parents=True, exist_ok=True)
+        (staging / "bin" / package).write_bytes(payload)
+        file_spec = [{"stage": f"bin/{package}", "path": f"/bin/{package}", "mode": "0755", "sha256": hashlib.sha256(payload).hexdigest()}]
+        tar_bytes = pkg_cache.build_output_tar(staging, package, file_spec)
+        digest = hashlib.sha256(tar_bytes).hexdigest()
+        cand = {
+            "name": package,
+            "version": version,
+            "revision": revision,
+            "arch": "x86_64",
+            "recipe_commit": "c" * 40,
+            "recipe_digest": "d" * 64,
+            "sdk": {
+                "profile": "x86_64-clang",
+                "target": "x86_64-unknown-os01",
+                "abi": "x86_64-sysv",
+                "archive_sha256": "a" * 64,
+            },
+            "outputs": {
+                package: {
+                    "domain": "target",
+                    "files": file_spec,
+                    "digest": digest,
+                    "requires": [],
+                }
+            },
+        }
+        (cand_dir / "candidate.json").write_text(json.dumps(cand, indent=2), encoding="utf-8")
+        return cand_dir, digest
+
+    def _seed_published_index(
+        self,
+        srv: _MockPkgCacheServer,
+        *,
+        channel: str = "testing",
+        snap: str = "snap-20270101-1",
+        pkg_name: str = "dte",
+        version: str = "1.11.1",
+        effective_rev: int = 5,
+    ) -> None:
+        srv.objects[f"channels/{channel}/x86_64/x86_64-uefi/x86_64-sysv/current"] = (
+            f"snapshot={snap}\n".encode("utf-8")
+        )
+        index_line = "\t".join([
+            pkg_name,
+            version,
+            str(effective_rev),
+            "x86_64",
+            "x86_64-uefi",
+            "x86_64-sysv",
+            "1234",
+            "f" * 64,
+            f"objects/sha256/{'f' * 64}.ospkg",
+            "-",
+            "-",
+            "-",
+            "editor",
+            "-",
+        ])
+        srv.objects[f"snapshots/{snap}/x86_64/x86_64-uefi/x86_64-sysv/INDEX.v2"] = (
+            f"# format=2\n{index_line}\n".encode("utf-8")
+        )
+
+    def test_revision_guard_blocks_changed_output_with_zero_uploads(self) -> None:
+        with tempfile.TemporaryDirectory() as td_str, _MockPkgCacheServer() as srv:
+            td = Path(td_str)
+            self._seed_published_index(srv, pkg_name="dte", version="1.11.1", effective_rev=5)
+            old_cand, old_digest = self._make_mock_candidate(td, revision=3, payload=b"old-elf")
+            ver_key = "pkg-cache/by-version/x86_64-clang/dte/1.11.1.json"
+            srv.objects[ver_key] = json.dumps({
+                "format": 1,
+                "package": "dte",
+                "version": "1.11.1",
+                "revision": 3,
+                "outputs": {"dte": {"digest": old_digest, "domain": "target"}},
+            }).encode("utf-8")
+            before_keys = set(srv.objects.keys())
+
+            new_cand, _ = self._make_mock_candidate(td, revision=3, payload=b"rebuilt-elf")
+            with self.assertRaises(pkg_cache.RevisionConflictError):
+                pkg_cache.publish_package(
+                    candidate_dir=new_cand,
+                    packages_root=ROOT / "packages",
+                    platform="x86_64-uefi",
+                    bucket="craton-repo",
+                    api_root=srv.url,
+                    token="tok",
+                    repo_base_url=srv.url,
+                )
+            # Zero objects uploaded to GCS when revision guard fails
+            self.assertEqual(set(srv.objects.keys()), before_keys)
+            # CLI check-revision-conflict returns non-zero
+            rc = pkg_cache.main([
+                "check-revision-conflict",
+                "--candidate-dir", str(new_cand),
+                "--platform", "x86_64-uefi",
+                "--repo-base-url", srv.url,
+            ])
+            self.assertEqual(rc, 1)
+
+    def test_revision_guard_allows_identical_output(self) -> None:
+        with tempfile.TemporaryDirectory() as td_str, _MockPkgCacheServer() as srv:
+            td = Path(td_str)
+            self._seed_published_index(srv, pkg_name="dte", version="1.11.1", effective_rev=5)
+            cand, digest = self._make_mock_candidate(td, revision=3, payload=b"same-elf")
+            srv.objects["pkg-cache/by-version/x86_64-clang/dte/1.11.1.json"] = json.dumps({
+                "format": 1,
+                "package": "dte",
+                "version": "1.11.1",
+                "revision": 3,
+                "outputs": {"dte": {"digest": digest, "domain": "target"}},
+            }).encode("utf-8")
+            res = pkg_cache.check_published_revision_conflict(
+                candidate_dir=cand,
+                platform="x86_64-uefi",
+                repo_base_url=srv.url,
+            )
+            self.assertEqual(res["status"], "ok")
+            self.assertEqual(res["reason"], "unchanged")
+            rc = pkg_cache.main([
+                "check-revision-conflict",
+                "--candidate-dir", str(cand),
+                "--platform", "x86_64-uefi",
+                "--repo-base-url", srv.url,
+            ])
+            self.assertEqual(rc, 0)
+
+    def test_revision_guard_allows_bumped_revision(self) -> None:
+        with tempfile.TemporaryDirectory() as td_str, _MockPkgCacheServer() as srv:
+            td = Path(td_str)
+            self._seed_published_index(srv, pkg_name="dte", version="1.11.1", effective_rev=5)
+            _, old_digest = self._make_mock_candidate(td, revision=3, payload=b"old-elf")
+            srv.objects["pkg-cache/by-version/x86_64-clang/dte/1.11.1.json"] = json.dumps({
+                "format": 1,
+                "package": "dte",
+                "version": "1.11.1",
+                "revision": 3,
+                "outputs": {"dte": {"digest": old_digest, "domain": "target"}},
+            }).encode("utf-8")
+            bumped_cand, _ = self._make_mock_candidate(td, revision=4, payload=b"new-elf")
+            res = pkg_cache.check_published_revision_conflict(
+                candidate_dir=bumped_cand,
+                platform="x86_64-uefi",
+                repo_base_url=srv.url,
+            )
+            self.assertEqual(res["status"], "ok")
+            self.assertEqual(res["reason"], "revision-bumped")
+
+    def test_revision_guard_blocks_revision_regression(self) -> None:
+        with tempfile.TemporaryDirectory() as td_str, _MockPkgCacheServer() as srv:
+            td = Path(td_str)
+            self._seed_published_index(srv, pkg_name="dte", version="1.11.1", effective_rev=5)
+            _, old_digest = self._make_mock_candidate(td, revision=3, payload=b"old-elf")
+            srv.objects["pkg-cache/by-version/x86_64-clang/dte/1.11.1.json"] = json.dumps({
+                "format": 1,
+                "package": "dte",
+                "version": "1.11.1",
+                "revision": 3,
+                "outputs": {"dte": {"digest": old_digest, "domain": "target"}},
+            }).encode("utf-8")
+            reg_cand, _ = self._make_mock_candidate(td, revision=2, payload=b"old-elf")
+            with self.assertRaises(pkg_cache.RevisionConflictError):
+                pkg_cache.check_published_revision_conflict(
+                    candidate_dir=reg_cand,
+                    platform="x86_64-uefi",
+                    repo_base_url=srv.url,
+                )
+
+    def test_revision_guard_falls_back_to_latest_pointer(self) -> None:
+        with tempfile.TemporaryDirectory() as td_str, _MockPkgCacheServer() as srv:
+            td = Path(td_str)
+            self._seed_published_index(srv, channel="stable", pkg_name="dte", version="1.11.1", effective_rev=3)
+            _, old_digest = self._make_mock_candidate(td, revision=3, payload=b"old-elf")
+            # No by-version record; only latest/<profile>.json exists
+            srv.objects["pkg-cache/latest/x86_64-clang.json"] = json.dumps({
+                "format": 1,
+                "packages": {
+                    "dte": {
+                        "version": "1.11.1",
+                        "revision": 3,
+                        "outputs": {"dte": {"digest": old_digest, "domain": "target"}},
+                    }
+                },
+            }).encode("utf-8")
+            new_cand, _ = self._make_mock_candidate(td, revision=3, payload=b"drifted-elf")
+            with self.assertRaises(pkg_cache.RevisionConflictError):
+                pkg_cache.check_published_revision_conflict(
+                    candidate_dir=new_cand,
+                    platform="x86_64-uefi",
+                    repo_base_url=srv.url,
+                )
+
+    def test_revision_guard_skips_404_channels_and_missing_baseline(self) -> None:
+        with tempfile.TemporaryDirectory() as td_str, _MockPkgCacheServer() as srv:
+            td = Path(td_str)
+            cand, _ = self._make_mock_candidate(td, revision=1, payload=b"brand-new")
+            # 1) All channels 404 -> not-published -> ok
+            res1 = pkg_cache.check_published_revision_conflict(
+                candidate_dir=cand,
+                platform="x86_64-uefi",
+                repo_base_url=srv.url,
+            )
+            self.assertEqual(res1["status"], "ok")
+            self.assertEqual(res1["reason"], "not-published")
+
+            # 2) Published in INDEX.v2, but neither by-version nor latest exists -> warn (do not false-positive)
+            self._seed_published_index(srv, pkg_name="dte", version="1.11.1", effective_rev=4)
+            res2 = pkg_cache.check_published_revision_conflict(
+                candidate_dir=cand,
+                platform="x86_64-uefi",
+                repo_base_url=srv.url,
+            )
+            self.assertEqual(res2["status"], "warn")
+            self.assertEqual(res2["reason"], "no-upstream-baseline")
+
 if __name__ == "__main__":
     unittest.main()

@@ -45,6 +45,10 @@ class PkgCacheError(RuntimeError):
     pass
 
 
+class RevisionConflictError(PkgCacheError):
+    pass
+
+
 PROFILE_PLATFORMS = {
     "x86_64-clang": "x86_64-uefi",
     "aarch64-clang": "qemu-virt",
@@ -399,6 +403,199 @@ def _load_license(package: str, packages_root: Path) -> str:
     return "UNKNOWN"
 
 
+
+def _parse_channel_current_snapshot(text: str) -> str | None:
+    for raw in text.splitlines():
+        line = raw.strip()
+        if not line or line.startswith("#"):
+            continue
+        if "=" in line:
+            k, v = line.split("=", 1)
+            if k.strip() == "snapshot" and v.strip():
+                return v.strip()
+    return None
+
+
+def _parse_index_v2_published(text: str) -> set[tuple[str, str]]:
+    published: set[tuple[str, str]] = set()
+    for raw in text.splitlines():
+        line = raw.strip()
+        if not line or line.startswith("#"):
+            continue
+        cols = line.split("\t")
+        if len(cols) >= 3:
+            published.add((cols[0].strip(), cols[1].strip()))
+    return published
+
+
+def check_published_revision_conflict(
+    *,
+    candidate_dir: Path,
+    platform: str,
+    repo_base_url: str,
+    prefix: str = "pkg-cache",
+    channels: tuple[str, ...] | list[str] = ("stable", "testing"),
+) -> dict[str, Any]:
+    """Guard against publishing changed target/noarch outputs under an already-published upstream revision.
+
+    Checks published ``INDEX.v2`` in the specified channels (default ``stable``, ``testing``)
+    and compares against the pure-upstream baseline in ``pkg-cache/by-version/`` (falling back
+    to ``pkg-cache/latest/<profile>.json``) so OS01 ``packaging_revision`` offsets do not cause
+    false positives.
+    """
+    cand_json_path = candidate_dir / "candidate.json"
+    if not cand_json_path.is_file():
+        raise PkgCacheError(f"candidate.json not found in {candidate_dir}")
+    cand = json.loads(cand_json_path.read_text(encoding="utf-8"))
+    package = cand["name"]
+    version = str(cand["version"])
+    revision = int(cand["revision"])
+    arch = cand["arch"]
+    sdk = cand["sdk"]
+    profile = sdk["profile"]
+    abi = sdk["abi"]
+    outputs = cand.get("outputs") or {}
+    target_outputs = {
+        out_name: out_spec
+        for out_name, out_spec in sorted(outputs.items())
+        if out_spec.get("domain", "target") in ("target", "noarch")
+    }
+    if not target_outputs:
+        return {"status": "ok", "reason": "no-target-outputs", "package": package}
+
+    checked_channels: list[str] = []
+    published_hits: set[str] = set()
+    for ch in channels:
+        ch_clean = ch.strip()
+        if not ch_clean:
+            continue
+        cur_obj = f"channels/{ch_clean}/{arch}/{platform}/{abi}/current"
+        status, body = _http_request(_public_object_url(repo_base_url, cur_obj), method="GET")
+        if status == 404:
+            continue
+        if status != 200:
+            raise PkgCacheError(
+                f"failed to fetch channel pointer {cur_obj} from {repo_base_url} (HTTP {status})"
+            )
+        snap = _parse_channel_current_snapshot(body.decode("utf-8", errors="replace"))
+        if not snap:
+            continue
+        idx_obj = f"snapshots/{snap}/{arch}/{platform}/{abi}/INDEX.v2"
+        idx_status, idx_body = _http_request(_public_object_url(repo_base_url, idx_obj), method="GET")
+        if idx_status == 404:
+            continue
+        if idx_status != 200:
+            raise PkgCacheError(
+                f"failed to fetch published index {idx_obj} from {repo_base_url} (HTTP {idx_status})"
+            )
+        checked_channels.append(ch_clean)
+        pub_pairs = _parse_index_v2_published(idx_body.decode("utf-8", errors="replace"))
+        for out_name in target_outputs:
+            if (out_name, version) in pub_pairs:
+                published_hits.add(out_name)
+
+    if not published_hits:
+        return {
+            "status": "ok",
+            "reason": "not-published",
+            "package": package,
+            "version": version,
+            "revision": revision,
+            "checked_channels": checked_channels,
+        }
+
+    clean = prefix.strip("/")
+    baseline: dict[str, Any] | None = None
+    baseline_source = ""
+    ver_obj = f"{clean}/by-version/{profile}/{package}/{version}.json"
+    ver_status, ver_body = _http_request(_public_object_url(repo_base_url, ver_obj), method="GET")
+    if ver_status == 200:
+        try:
+            doc = json.loads(ver_body.decode("utf-8"))
+            if isinstance(doc, dict) and str(doc.get("version")) == version and "revision" in doc:
+                baseline = doc
+                baseline_source = ver_obj
+        except (UnicodeDecodeError, json.JSONDecodeError):
+            baseline = None
+    elif ver_status != 404:
+        raise PkgCacheError(f"failed to fetch baseline {ver_obj} (HTTP {ver_status})")
+
+    if baseline is None:
+        latest_obj = f"{clean}/latest/{profile}.json"
+        lat_status, lat_body = _http_request(_public_object_url(repo_base_url, latest_obj), method="GET")
+        if lat_status == 200:
+            try:
+                lat_doc = json.loads(lat_body.decode("utf-8"))
+                entry = (lat_doc.get("packages") or {}).get(package)
+                if isinstance(entry, dict) and str(entry.get("version")) == version and "revision" in entry:
+                    baseline = entry
+                    baseline_source = latest_obj
+            except (UnicodeDecodeError, json.JSONDecodeError):
+                baseline = None
+        elif lat_status != 404:
+            raise PkgCacheError(f"failed to fetch fallback baseline {latest_obj} (HTTP {lat_status})")
+
+    if baseline is None:
+        print(
+            f"pkg_cache: warning: {package} {version} is published in {checked_channels} "
+            f"but no upstream baseline found in {ver_obj} or latest/{profile}.json; skipping revision check",
+            file=sys.stderr,
+        )
+        return {
+            "status": "warn",
+            "reason": "no-upstream-baseline",
+            "package": package,
+            "version": version,
+            "revision": revision,
+            "published_outputs": sorted(published_hits),
+            "checked_channels": checked_channels,
+        }
+
+    base_rev = int(baseline["revision"])
+    if revision < base_rev:
+        raise RevisionConflictError(
+            f"revision regression for {package} {version} on {profile}: "
+            f"candidate revision {revision} < published baseline revision {base_rev} "
+            f"(source: {baseline_source}); bump revision in packages/{package}/recipe.json"
+        )
+    if revision > base_rev:
+        return {
+            "status": "ok",
+            "reason": "revision-bumped",
+            "package": package,
+            "version": version,
+            "baseline_revision": base_rev,
+            "candidate_revision": revision,
+            "baseline_source": baseline_source,
+            "checked_channels": checked_channels,
+        }
+
+    base_outputs = baseline.get("outputs") or {}
+    mismatches: list[str] = []
+    for out_name, out_spec in target_outputs.items():
+        new_digest = out_spec.get("digest")
+        old_meta = base_outputs.get(out_name) or {}
+        old_digest = old_meta.get("digest")
+        if old_digest != new_digest:
+            mismatches.append(f"{out_name} (published={old_digest} != candidate={new_digest})")
+    if mismatches:
+        raise RevisionConflictError(
+            f"published revision conflict for {package} {version} revision {revision} on {profile}: "
+            f"output digest changed without bumping revision: {', '.join(mismatches)}; "
+            f"bump revision in packages/{package}/recipe.json"
+        )
+
+    return {
+        "status": "ok",
+        "reason": "unchanged",
+        "package": package,
+        "version": version,
+        "revision": revision,
+        "baseline_source": baseline_source,
+        "checked_channels": checked_channels,
+    }
+
+
 def publish_package(
     *,
     candidate_dir: Path,
@@ -409,6 +606,9 @@ def publish_package(
     api_root: str = "https://storage.googleapis.com",
     token: str | None = None,
     dry_run: bool = False,
+    repo_base_url: str | None = None,
+    channels: tuple[str, ...] | list[str] = ("stable", "testing"),
+    skip_published_check: bool = False,
 ) -> dict[str, Any]:
     cand_json_path = candidate_dir / "candidate.json"
     if not cand_json_path.is_file():
@@ -430,6 +630,15 @@ def publish_package(
         platform=platform,
         dep_digests=dep_digests,
     )
+
+    if repo_base_url and not skip_published_check:
+        check_published_revision_conflict(
+            candidate_dir=candidate_dir,
+            platform=platform,
+            repo_base_url=repo_base_url,
+            prefix=prefix,
+            channels=channels,
+        )
 
     clean = prefix.strip("/")
     auth_token = ""
@@ -639,7 +848,20 @@ def main(argv: list[str] | None = None) -> int:
     pub.add_argument("--bucket", default=os.environ.get("GCS_BUCKET", "craton-repo"))
     pub.add_argument("--prefix", default="pkg-cache")
     pub.add_argument("--api-root", default="https://storage.googleapis.com")
+    pub.add_argument("--repo-base-url", default=None)
+    pub.add_argument("--channels", default="stable,testing")
+    pub.add_argument("--skip-published-check", action="store_true")
     pub.add_argument("--dry-run", action="store_true")
+
+    revchk = sub.add_parser(
+        "check-revision-conflict",
+        help="Check candidate outputs against published INDEX.v2 and upstream pkg-cache baseline",
+    )
+    revchk.add_argument("--candidate-dir", required=True, type=Path)
+    revchk.add_argument("--platform", default=None)
+    revchk.add_argument("--repo-base-url", default="https://storage.googleapis.com/craton-repo")
+    revchk.add_argument("--prefix", default="pkg-cache")
+    revchk.add_argument("--channels", default="stable,testing")
 
     upd = sub.add_parser("update-latest", help="Update pkg-cache/latest/<profile>.json pointer")
     upd.add_argument("--sdk", required=True, type=Path)
@@ -668,9 +890,24 @@ def main(argv: list[str] | None = None) -> int:
             print(json.dumps(info, indent=2, sort_keys=True))
             return 0 if hit else 2
 
+        if args.cmd == "check-revision-conflict":
+            cand = json.loads((args.candidate_dir / "candidate.json").read_text(encoding="utf-8"))
+            plat = _resolve_platform(cand["sdk"]["profile"], args.platform)
+            channels = [c.strip() for c in args.channels.split(",") if c.strip()]
+            res = check_published_revision_conflict(
+                candidate_dir=args.candidate_dir,
+                platform=plat,
+                repo_base_url=args.repo_base_url,
+                prefix=args.prefix,
+                channels=channels,
+            )
+            print(json.dumps(res, indent=2, sort_keys=True))
+            return 0
+
         if args.cmd == "publish-package":
             cand = json.loads((args.candidate_dir / "candidate.json").read_text(encoding="utf-8"))
             plat = _resolve_platform(cand["sdk"]["profile"], args.platform)
+            channels = [c.strip() for c in args.channels.split(",") if c.strip()]
             res = publish_package(
                 candidate_dir=args.candidate_dir,
                 packages_root=args.packages_root,
@@ -679,6 +916,9 @@ def main(argv: list[str] | None = None) -> int:
                 prefix=args.prefix,
                 api_root=args.api_root,
                 dry_run=args.dry_run,
+                repo_base_url=args.repo_base_url,
+                channels=channels,
+                skip_published_check=args.skip_published_check,
             )
             print(json.dumps(res, indent=2, sort_keys=True))
             return 0
